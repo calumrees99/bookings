@@ -1,0 +1,16 @@
+P:System.DateTime.Now;Inject TimeProvider
+P:System.DateTime.UtcNow;Inject TimeProvider
+P:System.DateTime.Today;Inject TimeProvider
+P:System.DateTimeOffset.Now;Inject TimeProvider
+P:System.DateTimeOffset.UtcNow;Inject TimeProvider
+M:System.Threading.Thread.Sleep(System.Int32);Wait for a condition, not a fixed time
+M:System.Threading.Tasks.Task.Delay(System.Int32);Wait for a condition, not a fixed time
+M:System.Threading.Tasks.Task.Delay(System.TimeSpan);Wait for a condition, not a fixed time
+T:System.Console;Use ILogger
+M:System.Environment.GetEnvironmentVariable(System.String);Bind configuration to an options class
+T:Microsoft.AspNetCore.Components.MarkupString;Raw HTML allows script injection
+M:Microsoft.EntityFrameworkCore.RelationalQueryableExtensions.FromSqlRaw``1(Microsoft.EntityFrameworkCore.DbSet{``0},System.String,System.Object[]);Use LINQ or FromSql
+M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRaw(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.String,System.Object[]);Use LINQ or ExecuteSql
+M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.String,System.Threading.CancellationToken);Use LINQ or ExecuteSqlAsync
+M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.String,System.Object[]);Use LINQ or ExecuteSqlAsync
+M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.String,System.Collections.Generic.IEnumerable{System.Object},System.Threading.CancellationToken);Use LINQ or ExecuteSqlAsync

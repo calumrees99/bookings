@@ -1,0 +1,10 @@
+framework: [terraform, dockerfile, github_actions]
+quiet: true
+compact: true
+skip-path: ['/bin/', '/obj/']
+skip-check:
+  # HEALTHCHECK: the chiseled image has no shell to run one. Compose and Azure Container Apps probe /health instead.
+  - CKV_DOCKER_2
+  # Customer-managed keys and private endpoints cost money each month. Revisit for a paying client.
+  - CKV2_AZURE_1
+  - CKV2_AZURE_33

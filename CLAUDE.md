@@ -1,0 +1,83 @@
+# Bookings
+
+A website, booking system and CRM for a tradesman. C# on .NET 10 with Blazor, Entity Framework Core and SQL Server. Terraform for Azure. The GitHub repository is public.
+
+<!-- Short form of docs/coding-standards.md. Change both in the same pull request. -->
+
+## Commands
+
+- Check everything: `scripts/check.sh`. Run it before every commit and fix what fails.
+- Fix formatting: `dotnet format` and `terraform fmt -recursive infra`
+- Build: `dotnet build`
+- Run one test project: `dotnet test --project tests/UnitTests`
+- After changing a package version: `dotnet restore --force-evaluate`, then commit the lock files.
+
+## Layout
+
+- `src/Domain`: business rules. No packages and no references to other projects.
+- `src/Infrastructure`: database, email and other outside services. May use `Domain`.
+- `src/Web`: pages, endpoints and startup. May use both.
+- `tests/UnitTests`: `Domain` only. `tests/IntegrationTests`: `Web` and `Infrastructure` with real SQL Server. `tests/EndToEndTests`: Playwright. `tests/ArchitectureTests`: rules about the repository itself.
+- `infra`: Terraform.
+
+## C#
+
+- Zero warnings. Nullable stays on.
+- Await every task. No `async void`, `.Result` or `.Wait()`. Pass the `CancellationToken` on.
+- Name every enum value in a `switch` expression. Do not add a catch-all arm.
+- Keep methods to a complexity of 10 and 60 lines.
+- Get the time from an injected `TimeProvider`. Use `DateTimeOffset`, store UTC, show Europe/London.
+- Money is whole pence in the `Money` type.
+- Read settings through a typed options class.
+- Delete unused code. No TODO comments: mention the follow-up in the pull request.
+- Change the schema only with an EF migration. Never drop or rename a column the previous release uses.
+- `PascalCase` for types and members, `camelCase` for locals and parameters, `_camelCase` for private fields. One type per file, named after the type.
+
+## Tests
+
+- Every acceptance criterion has a test that names its ID.
+- For a bug, write the failing test first.
+- Cover 90% of branches in `Domain` and 80% of lines in `Web` and `Infrastructure`.
+- Use SQL Server in a container. Never use an in-memory database.
+- No skipped tests and no fixed waits.
+- When a check fails, fix the code. Never weaken a test, limit or check to pass. If the check looks wrong, stop and say so.
+
+## Security
+
+- Never write a secret, real customer data or a real person's details anywhere in the repository.
+- Pages and endpoints need sign-in by default. To make one public, add it to the list in `EndpointTests` and say so in the pull request.
+- An endpoint that takes a record ID checks that the caller owns the record, and has a test using someone else's ID.
+- Query with LINQ or `FromSql`. Never build SQL from strings.
+- No `MarkupString`.
+- Public forms have anti-forgery checks and rate limits.
+- Log through `[LoggerMessage]` methods. Log record IDs, never names, contact details, addresses or tokens.
+- If you add a package, say why in the pull request.
+
+## Containers and Terraform
+
+- Pin base images by digest. Do not run as root.
+- The same image runs everywhere. Only settings differ.
+- Build Azure names in `local.names`, as `type-product-environment-region`.
+- Give every variable and output a type or value and a description.
+- No secrets in Terraform. Use managed identity, or a `_wo` argument if there is no other way.
+- Use only types in `infra/allowed-resource-types.txt`. Ask before adding one, and give its monthly cost.
+- Set `prevent_destroy` on anything that holds data.
+- Never run `terraform apply` or `destroy`. The pipeline applies after a person reads the plan.
+
+## GitHub Actions
+
+- You cannot push changes to `.github/workflows`. Propose the change in the pull request description for a person to push.
+- Pin actions to a full commit SHA with the version in a comment.
+- Start with `permissions: {}` and grant per job. Set `timeout-minutes` on every job.
+- Set `persist-credentials: false` on checkout.
+- Pass `${{ }}` values through `env`, never inside `run`.
+- Sign in to Azure with OpenID Connect. No `pull_request_target`.
+- Never upload Terraform plans or state.
+
+## Pull requests
+
+- One change per pull request, aiming for 400 changed lines or fewer.
+- Title: `feat(booking): refuse overlapping slots`. Types: feat, fix, refactor, test, docs, build, ci, chore.
+- The description says what changed, why and how it was tested, and includes `Closes #12`.
+- A suppressed check gives its reason on the same line.
+- Never approve, merge, force-push or push to `main`.
