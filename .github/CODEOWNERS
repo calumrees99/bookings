@@ -1,0 +1,3 @@
+# With approval turned on, only a listed owner's approval lets a pull request merge.
+# GitHub reads this file from main, so a pull request cannot change who approves it.
+* @calumrees99
