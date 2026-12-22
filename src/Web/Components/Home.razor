@@ -1,3 +1,18 @@
 @page "/"
 @attribute [Microsoft.AspNetCore.Authorization.AllowAnonymous]
-<h1>Book a job</h1>
+@using Microsoft.EntityFrameworkCore
+@inject Infrastructure.AppDbContext Database
+<h1>@_businessName</h1>
+<p>Book a job</p>
+
+@code {
+    private string? _businessName;
+
+    [CascadingParameter]
+    public required HttpContext HttpContext { get; set; }
+
+    protected override async Task OnInitializedAsync() =>
+        _businessName = await Database.BusinessSettings
+            .Select(settings => settings.BusinessName)
+            .SingleAsync(HttpContext.RequestAborted);
+}

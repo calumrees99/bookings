@@ -6,7 +6,9 @@ A website, booking system and CRM for a tradesman. C# on .NET 10 with Blazor, En
 
 ## Commands
 
-- Check everything: `scripts/check.sh`. Run it before every commit and fix what fails.
+- Check everything: `scripts/check.sh`. It needs Docker. Run it before every commit and fix what fails.
+- Run the app: `docker compose up --build`, then open http://localhost:8080.
+- Add a migration: `dotnet ef migrations add <Name> --project src/Infrastructure --startup-project src/Web`, after `dotnet tool restore`.
 - Fix formatting: `dotnet format` and `terraform fmt -recursive infra`
 - Build: `dotnet build`
 - Run one test project: `dotnet test --project tests/UnitTests`

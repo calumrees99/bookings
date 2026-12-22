@@ -1,0 +1,69 @@
+# Starts the whole app: docker compose up --build
+# Then open http://localhost:8080. To delete the database and start again: docker compose down --volumes
+name: bookings
+
+services:
+  db:
+    # SQL Server 2025 CU9 GDR1. Starting it accepts Microsoft's licence terms. Developer edition is free, but not for production.
+    image: mcr.microsoft.com/mssql/server:2025-CU9-GDR1-ubuntu-24.04@sha256:742481d1b1186cccc81220a1eaacef244ca8d0f7d19c8e5c70df8ae541ffbab2
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_MEMORY_LIMIT_MB: "2048"
+    # The first start makes a random password and keeps it beside the database, so no password is in the repository.
+    entrypoint:
+      - /bin/bash
+      - -euc
+      - |
+        cd /var/opt/mssql
+        if [ ! -s sa-password ]; then
+          (umask 077 && echo "Aa1-$$(openssl rand -hex 24)" > sa-password.new)
+          mv sa-password.new sa-password
+        fi
+        read -r MSSQL_SA_PASSWORD < sa-password
+        export MSSQL_SA_PASSWORD
+        mkdir -p web-settings
+        printf 'Server=db;Database=Bookings;User ID=sa;Password=%s;TrustServerCertificate=True' "$$MSSQL_SA_PASSWORD" \
+          > web-settings/ConnectionStrings__Bookings
+        chmod 755 web-settings
+        chmod 644 web-settings/ConnectionStrings__Bookings
+        exec /opt/mssql/bin/launch_sqlservr.sh /opt/mssql/bin/sqlservr
+    healthcheck:
+      test: SQLCMDPASSWORD="$$(cat /var/opt/mssql/sa-password)" /opt/mssql-tools18/bin/sqlcmd -C -b -S localhost -U sa -Q "SELECT 1"
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    ports:
+      # A free port on this computer only. To see which one: docker compose port db 1433
+      - 127.0.0.1::1433
+    volumes:
+      - data:/var/opt/mssql
+
+  migrate:
+    image: bookings-web
+    command: migrate
+    volumes: &web-settings
+      - type: volume
+        source: data
+        target: /run/settings
+        read_only: true
+        volume:
+          subpath: web-settings
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    image: bookings-web
+    build:
+      context: .
+      dockerfile: src/Web/Dockerfile
+    ports:
+      - 127.0.0.1:${WEB_PORT:-8080}:8080
+    volumes: *web-settings
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  data:
