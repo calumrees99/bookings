@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using Xunit;
+using YamlDotNet.RepresentationModel;
 
 namespace ArchitectureTests;
 
@@ -27,6 +28,7 @@ public sealed class WorkerTests : IDisposable
             if [[ -f "$REPLIES/refuse-status" ]]; then echo 'HTTP 403: Resource not accessible' >&2; exit 1; fi
             [[ "$*" =~ issues/([0-9]+).*status=(.*) ]] && echo "status ${BASH_REMATCH[1]} ${BASH_REMATCH[2]}" >>"$REPLIES/timeline.txt"
             ;;
+          */labels*) echo "$*" >>"$REPLIES/labels.txt" ;;
           *lastEditedAt*) cat "$REPLIES/edited.json" ;;
           *graphql*) [[ "$*" =~ number=([0-9]+) ]] && cat "$REPLIES/pulls-${BASH_REMATCH[1]}.json" ;;
           *labels=*) cat "$REPLIES/issues.json" ;;
@@ -42,9 +44,15 @@ public sealed class WorkerTests : IDisposable
     private const string Claude = """
         #!/usr/bin/env bash
         if [[ "$1" == auth ]]; then cat "$REPLIES/auth.json"; exit; fi
-        cat >>"$REPLIES/prompts.txt"
+        prompt="$(cat)"
+        echo "$prompt" >>"$REPLIES/prompts.txt"
         echo run >>"$REPLIES/runs.txt"
         echo claude >>"$REPLIES/timeline.txt"
+        # With HOLD set, say which issue this is and stay running, as Claude does while it works.
+        if [[ -n "${HOLD:-}" ]]; then
+          echo "started: ${prompt%%$'\n'*}" >&2
+          exec sleep infinity
+        fi
         cat "$REPLIES/outcome.json"
         """;
 
@@ -59,6 +67,8 @@ public sealed class WorkerTests : IDisposable
 
     private readonly DirectoryInfo _replies = Directory.CreateTempSubdirectory("worker-");
 
+    private readonly List<Process> _workers = [];
+
     public WorkerTests()
     {
         Write("gh", GitHub);
@@ -72,7 +82,17 @@ public sealed class WorkerTests : IDisposable
         WritePullRequests(12, "[]", "[]");
     }
 
-    public void Dispose() => _replies.Delete(recursive: true);
+    public void Dispose()
+    {
+        foreach (Process worker in _workers)
+        {
+            worker.Kill(entireProcessTree: true);
+            worker.WaitForExit();
+            worker.Dispose();
+        }
+
+        _replies.Delete(recursive: true);
+    }
 
     // I29.1
     [Fact]
@@ -390,6 +410,157 @@ public sealed class WorkerTests : IDisposable
         Assert.Equal(["claude", "claude", "claude", "comment", "status 12 Backlog"], Timeline);
     }
 
+    // I60.1
+    [Fact(Timeout = 60_000)]
+    public async Task TwoWorkersAtOnce_StartClaudeOnce()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        Process first = StartWorker("worker-1", hold: true);
+        Process second = StartWorker("worker-2", hold: true);
+
+        Task firstExit = first.WaitForExitAsync(cancellationToken);
+        Task done = await Task.WhenAny(firstExit, second.WaitForExitAsync(cancellationToken));
+        (Process loser, Process winner) = done == firstExit ? (first, second) : (second, first);
+
+        Assert.Equal(0, loser.ExitCode);
+        Assert.Contains("Issue 12: left alone, because another worker has it.", await loser.StandardOutput.ReadToEndAsync(cancellationToken), StringComparison.Ordinal);
+        Assert.Contains("Build issue #12", await StartedAsync(winner, cancellationToken), StringComparison.Ordinal);
+        Assert.Equal(1, Runs);
+    }
+
+    // I60.2
+    [Fact(Timeout = 60_000)]
+    public async Task TwoReadyIssues_EachWorkerBuildsADifferentOne()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        WriteIssues("""{"number":12,"assignees":[]}""", """{"number":13,"assignees":[]}""");
+        WritePullRequests(13, "[]", "[]");
+
+        string[] started = await Task.WhenAll(
+            StartedAsync(StartWorker("worker-1", hold: true), cancellationToken),
+            StartedAsync(StartWorker("worker-2", hold: true), cancellationToken));
+
+        Assert.Equal(2, Runs);
+        Assert.Single(started, line => line.Contains("Build issue #12", StringComparison.Ordinal));
+        Assert.Single(started, line => line.Contains("Build issue #13", StringComparison.Ordinal));
+    }
+
+    // I60.3
+    [Fact(Timeout = 60_000)]
+    public async Task KilledWorker_LetsAnotherTakeItsIssue()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        Process killed = StartWorker("worker-1", hold: true);
+        await StartedAsync(killed, cancellationToken);
+
+        killed.Kill(entireProcessTree: true);
+        await killed.WaitForExitAsync(cancellationToken);
+        await AllProcessesOfTheKilledWorkerGoneAsync(12);
+
+        Assert.Contains("Issue 12: attempt 2 of 3", await LookAsync("worker-2"), StringComparison.Ordinal);
+        Assert.Equal(2, Runs);
+    }
+
+    // I60.4
+    [Fact(Timeout = 60_000)]
+    public async Task IssueWaitingForChecks_IsLeftToItsWorker()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        WriteIssues("""{"number":12,"assignees":[]}""", """{"number":13,"assignees":[]}""");
+        WritePullRequests(12, "[]", OwnPullRequest);
+        WritePullRequests(13, "[]", "[]");
+        WriteChecks("in_progress", null);
+        Process waiting = StartWorker("worker-1", loop: true);
+        await ReadUntilAsync(waiting.StandardOutput, "Issue 12: waiting for the checks on its pull request", cancellationToken);
+
+        string output = await LookAsync("worker-2");
+
+        Assert.Contains("Issue 12: left alone", output, StringComparison.Ordinal);
+        Assert.Equal(1, Runs);
+        Assert.Contains("Build issue #13", Read("prompts.txt"), StringComparison.Ordinal);
+    }
+
+    // I60.5
+    [Fact]
+    public async Task AttemptsByEitherWorker_CountTogether()
+    {
+        WritePullRequests(12, "[]", OwnPullRequest);
+        WriteChecks("completed", "failure");
+        foreach (string worker in new[] { "worker-1", "worker-1", "worker-2", "worker-2", "worker-1" })
+        {
+            await LookAsync(worker);
+        }
+
+        Assert.Equal(3, Runs);
+        Assert.Equal(1, Comments);
+    }
+
+    // I60.6
+    [Fact]
+    public void Workers_HaveTheirOwnCopyAndShareLocksAndAttempts()
+    {
+        Dictionary<string, string> first = Volumes("worker");
+        Dictionary<string, string> second = Volumes("worker-2");
+
+        Assert.NotEqual(first["/workspace"], second["/workspace"]);
+        Assert.Equal(first["/var/lib/worker"], second["/var/lib/worker"]);
+        Assert.Equal(first["/home/app/.claude"], second["/home/app/.claude"]);
+        Assert.Contains("/var/lib/worker/locks", File.ReadAllText(Path.Combine(Repo.Root, "containers/claude/worker.sh")), StringComparison.Ordinal);
+        Assert.Contains("/var/lib/worker/attempts", File.ReadAllText(Path.Combine(Repo.Root, "containers/claude/worker.sh")), StringComparison.Ordinal);
+    }
+
+    // I60.7
+    [Fact]
+    public async Task Label_ShowsWhoHasTheIssue_UntilTheWorkerMovesOn()
+    {
+        await LookAsync();
+        Assert.Contains("issues/12/labels -f labels[]=worker-1", Read("labels.txt"), StringComparison.Ordinal);
+        Assert.DoesNotContain("DELETE", Read("labels.txt"), StringComparison.Ordinal);
+
+        WriteIssues("""{"number":12,"assignees":[],"labels":[{"name":"worker-1"}]}""");
+        WritePullRequests(12, "[]", OwnPullRequest);
+        WriteChecks("completed", "success");
+        await LookAsync();
+
+        Assert.Contains("DELETE repos/owner/bookings/issues/12/labels/worker-1", Read("labels.txt"), StringComparison.Ordinal);
+    }
+
+    // I60.7
+    [Fact]
+    public async Task Label_IsRemoved_WhenTheWorkerGivesUp()
+    {
+        Write("open.txt", "0");
+
+        await LookAsync();
+
+        Assert.Equal(1, Comments);
+        Assert.Contains("DELETE repos/owner/bookings/issues/12/labels/worker-1", Read("labels.txt"), StringComparison.Ordinal);
+    }
+
+    // I60.8
+    [Theory]
+    [InlineData("worker-1")]
+    [InlineData("worker-2")]
+    public async Task LabelLeftBehind_MakesNoDifference(string label)
+    {
+        WriteIssues($$"""{"number":12,"assignees":[],"labels":[{"name":"{{label}}"}]}""");
+
+        await LookAsync("worker-2");
+
+        Assert.Equal(1, Runs);
+    }
+
+    // I60.9
+    [Fact]
+    public void SecondWorker_StartsOnlyWhenNamed()
+    {
+        YamlMappingNode services = Services();
+
+        Assert.False(((YamlMappingNode)services["worker"]).Children.ContainsKey("profiles"));
+        Assert.Equal("worker-2", Assert.Single((YamlSequenceNode)((YamlMappingNode)services["worker-2"])["profiles"]).ToString());
+        Assert.DoesNotContain("worker-2", ((YamlMappingNode)services["worker"]).Children.TryGetValue("depends_on", out YamlNode? needs) ? needs.ToString() : "", StringComparison.Ordinal);
+    }
+
     private int Runs => Read("runs.txt").Count(character => character == '\n');
 
     private int Comments => Read("comments.txt").Split("The worker stopped").Length - 1;
@@ -398,16 +569,76 @@ public sealed class WorkerTests : IDisposable
 
     private string[] Notes => Directory.GetFiles(Path.Combine(_replies.FullName, "notes"));
 
-    private async Task<string> LookAsync()
+    private static YamlMappingNode Services()
+    {
+        YamlStream yaml = [];
+        using StringReader reader = new(File.ReadAllText(Path.Combine(Repo.Root, "containers/claude/compose.yaml")));
+        yaml.Load(reader);
+        return (YamlMappingNode)((YamlMappingNode)yaml.Documents[0].RootNode)["services"];
+    }
+
+    /// <summary>Maps each folder in the service to the volume mounted there.</summary>
+    private static Dictionary<string, string> Volumes(string service) =>
+        ((YamlSequenceNode)((YamlMappingNode)Services()[service])["volumes"])
+            .Select(volume => volume.ToString().Split(':'))
+            .ToDictionary(parts => parts[1], parts => parts[0]);
+
+    private static async Task<string> ReadUntilAsync(StreamReader output, string expected, CancellationToken cancellationToken)
+    {
+        while (await output.ReadLineAsync(cancellationToken) is { } line)
+        {
+            if (line.Contains(expected, StringComparison.Ordinal))
+            {
+                return line;
+            }
+        }
+
+        throw new InvalidOperationException($"The worker stopped before it said: {expected}");
+    }
+
+    /// <summary>Waits until Claude has started for this worker, and returns what Claude was asked first.</summary>
+    private static Task<string> StartedAsync(Process worker, CancellationToken cancellationToken) =>
+        ReadUntilAsync(worker.StandardError, "started: ", cancellationToken);
+
+    /// <summary>
+    /// Waits until the processes of a killed worker are gone. The kernel lets go of their lock as they go.
+    /// This takes the lock and lets go again at once, so it clears nothing.
+    /// </summary>
+    private async Task AllProcessesOfTheKilledWorkerGoneAsync(int issue)
+    {
+        using Process flock = Process.Start("flock", [Path.Combine(_replies.FullName, "locks", $"{issue}"), "true"]);
+        await flock.WaitForExitAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(0, flock.ExitCode);
+    }
+
+    private async Task<string> LookAsync(string worker = "worker-1")
     {
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        using Process process = Start(worker, loop: false, hold: false);
+        string output = await process.StandardOutput.ReadToEndAsync(cancellationToken);
+        await process.WaitForExitAsync(cancellationToken);
+        Assert.Equal(0, process.ExitCode);
+        return output;
+    }
+
+    /// <summary>Starts a worker that the test leaves running. Dispose stops it.</summary>
+    private Process StartWorker(string worker, bool loop = false, bool hold = false)
+    {
+        Process process = Start(worker, loop, hold);
+        _workers.Add(process);
+        return process;
+    }
+
+    private Process Start(string worker, bool loop, bool hold)
+    {
         ProcessStartInfo start = new("bash")
         {
             RedirectStandardOutput = true,
+            RedirectStandardError = hold,
             WorkingDirectory = _replies.FullName,
             ArgumentList =
             {
-                "-c", "chmod +x gh claude git && PATH=\"$REPLIES:$PATH\" && exec bash \"$0\" once",
+                "-c", $"chmod +x gh claude git && PATH=\"$REPLIES:$PATH\" && exec bash \"$0\" {(loop ? "" : "once")}",
                 Path.Combine(Repo.Root, "containers/claude/worker.sh"),
             },
             Environment =
@@ -415,14 +646,13 @@ public sealed class WorkerTests : IDisposable
                 ["REPLIES"] = _replies.FullName,
                 ["ROOT"] = Repo.Root,
                 ["NOTES"] = Path.Combine(_replies.FullName, "notes"),
+                ["LOCKS"] = Path.Combine(_replies.FullName, "locks"),
                 ["REPOSITORY"] = "owner/bookings",
+                ["WORKER"] = worker,
+                ["HOLD"] = hold ? "yes" : "",
             },
         };
-        using Process process = Process.Start(start) ?? throw new InvalidOperationException("bash did not start.");
-        string output = await process.StandardOutput.ReadToEndAsync(cancellationToken);
-        await process.WaitForExitAsync(cancellationToken);
-        Assert.Equal(0, process.ExitCode);
-        return output;
+        return Process.Start(start) ?? throw new InvalidOperationException("bash did not start.");
     }
 
     private void WriteIssues(params string[] issues) => Write("issues.json", $"[{string.Join(',', issues)}]");

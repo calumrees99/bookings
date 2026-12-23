@@ -5,6 +5,10 @@
 # auto-merge lets pull requests merge by themselves. It and github-token start again with Docker.
 # worker builds approved issues without being asked. It uses the sign-in from claude. Start it with:
 #   docker compose --file containers/claude/compose.yaml up --build --detach worker
+# worker-2 builds a second issue at the same time. It starts only when named:
+#   docker compose --file containers/claude/compose.yaml up --build --detach worker-2
+# Each worker has its own copy of the repository. They share worker-shared, which holds a lock for each issue
+# and the count of attempts, so two workers never build the same issue.
 # claude and worker see only the current token. Nothing from the computer is shared with any of them.
 # Do not add the Docker socket or a folder from the computer to claude or worker: both would let it reach the key.
 name: bookings-claude
@@ -75,9 +79,36 @@ services:
       REPOSITORY: ${REPOSITORY:-calumrees99/bookings}
       # At a plan limit, wait for the reset instead of failing.
       CLAUDE_CODE_RETRY_WATCHDOG: "1"
+      WORKER: worker-1
     volumes:
       - github-token:/run/github-token:ro
       - worker-workspace:/workspace
+      - worker-shared:/var/lib/worker
+      - claude-config:/home/app/.claude
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      github-token:
+        condition: service_healthy
+      auto-merge:
+        condition: service_started
+
+  worker-2:
+    image: bookings-claude
+    init: true
+    entrypoint: [start]
+    command: [worker]
+    profiles: [worker-2]
+    restart: unless-stopped
+    environment:
+      REPOSITORY: ${REPOSITORY:-calumrees99/bookings}
+      # At a plan limit, wait for the reset instead of failing.
+      CLAUDE_CODE_RETRY_WATCHDOG: "1"
+      WORKER: worker-2
+    volumes:
+      - github-token:/run/github-token:ro
+      - worker-2-workspace:/workspace
+      - worker-shared:/var/lib/worker
       - claude-config:/home/app/.claude
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
@@ -92,4 +123,6 @@ volumes:
   github-token:
   workspace:
   worker-workspace:
+  worker-2-workspace:
+  worker-shared:
   claude-config:

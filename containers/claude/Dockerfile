@@ -38,7 +38,7 @@ COPY --chmod=755 containers/claude/prove-identity.sh /usr/local/bin/prove-identi
 RUN git config --system credential.https://github.com.helper \
         '!f() { test "$1" = get && echo username=x-access-token && echo "password=$(cat /run/github-token/token)"; }; f' \
     && install --directory --owner=app --group=app --mode=700 \
-        /var/lib/github-key /run/github-token /workspace /home/app/.claude
+        /var/lib/github-key /run/github-token /var/lib/worker /workspace /home/app/.claude
 
 ENV CLAUDE_CONFIG_DIR=/home/app/.claude DISABLE_AUTOUPDATER=1
 USER app
