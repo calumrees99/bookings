@@ -6,19 +6,7 @@
 @if (_lookup.Estimate is { } estimate)
 {
     <h1>Your estimate</h1>
-    <dl>
-        <dt>Job</dt>
-        <dd>@estimate.JobDescription</dd>
-        @if (estimate.UnitName is not null)
-        {
-            <dt>How many</dt>
-            <dd>@estimate.Units @estimate.UnitName</dd>
-        }
-        <dt>Price</dt>
-        <dd>@Display.Pounds(estimate.Low) to @Display.Pounds(estimate.High)@(estimate.VatIncluded ? ", including VAT" : "")</dd>
-        <dt>Visit</dt>
-        <dd>About @Display.Duration(estimate.Visit)</dd>
-    </dl>
+    <EstimateSummary Estimate="@estimate" />
     <p><strong>Estimate. We agree the final price with you before work starts.</strong></p>
     <h2>Choosing a time</h2>
     <p><a href="@QuotePage.TimeAddress">Choose a time</a> to see when the electrician is free, or <PhoneLink Number="@Settings.Phone" />.</p>

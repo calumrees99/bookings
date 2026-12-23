@@ -11,7 +11,7 @@ using Xunit;
 namespace IntegrationTests;
 
 /// <summary>The free times for a saved estimate, from the diary in a database of their own.</summary>
-public sealed class QuoteTimeTests(RunningApp app) : IAsyncLifetime
+public sealed partial class QuoteTimeTests(RunningApp app) : IAsyncLifetime
 {
     private const string JobStep = "/quote?step=job";
     private const string TimeStep = "/quote?step=time";
@@ -36,7 +36,7 @@ public sealed class QuoteTimeTests(RunningApp app) : IAsyncLifetime
 
     public ValueTask DisposeAsync() => _database.DisposeAsync();
 
-    // I49.1
+    // I49.1. Issue 50 made each time a button that holds it, in place of "Choosing a time online is not ready yet".
     [Fact]
     public async Task FirstWeek_WithABlockAtNoon_OffersTimesAroundItAndKeepsTheReasonPrivate()
     {
@@ -59,7 +59,8 @@ public sealed class QuoteTimeTests(RunningApp app) : IAsyncLifetime
         Assert.DoesNotContain("12:30", monday);
         Assert.DoesNotContain("garage", main, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("The electrician must accept your request before the visit is confirmed.", main, StringComparison.Ordinal);
-        Assert.Contains("Choosing a time online is not ready yet.", main, StringComparison.Ordinal);
+        Assert.Contains("we will hold it for you for 10 minutes", main, StringComparison.Ordinal);
+        Assert.Contains("<button type=\"submit\" name=\"Start\" value=\"2027-01-11T11:00Z\" aria-label=\"Monday 11 January at 11:00\">11:00</button>", main, StringComparison.Ordinal);
         Assert.Contains("<a href=\"tel:07700900000\">Call 07700 900000</a>", main, StringComparison.Ordinal);
         Assert.DoesNotContain("Thursday 7 January", main, StringComparison.Ordinal);
     }
@@ -195,9 +196,9 @@ public sealed class QuoteTimeTests(RunningApp app) : IAsyncLifetime
         Assert.DoesNotContain(Times, main, StringComparison.Ordinal);
     }
 
-    // I49.5: in Chrome on a small phone, using only the keyboard. The pages come from the built image.
+    // I49.5, and holding a time for issue 50: in Chrome on a small phone, using only the keyboard. The pages come from the built image.
     [Fact]
-    public async Task EstimateToTimesToNextWeek_InABrowserWithAKeyboard_NeedsNoSidewaysScrolling()
+    public async Task EstimateToTimesToNextWeekToHold_InABrowserWithAKeyboard_NeedsNoSidewaysScrolling()
     {
         using IPlaywright playwright = await Playwright.CreateAsync();
         await using IBrowser browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Channel = "chrome" });
@@ -230,6 +231,10 @@ public sealed class QuoteTimeTests(RunningApp app) : IAsyncLifetime
         await Assertions.Expect(page.GetByRole(AriaRole.Link, new PageGetByRoleOptions { Name = "Previous week" })).ToBeVisibleAsync();
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Level = 2 }).Last).Not.ToHaveTextAsync(firstWeek);
         await AssertNoSidewaysScrollingAsync(page);
+
+        await page.Locator(".times button").First.PressAsync("Enter");
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = "Your time is held" })).ToBeVisibleAsync();
+        await AssertNoSidewaysScrollingAsync(page);
     }
 
     private static async Task ChooseNoAsync(IPage page, string question) =>
@@ -258,7 +263,7 @@ public sealed class QuoteTimeTests(RunningApp app) : IAsyncLifetime
     }
 
     private static List<string> AllStarts(string html) =>
-        [.. html.Split("<li>").Skip(1).Select(item => item[..item.IndexOf("</li>", StringComparison.Ordinal)])];
+        [.. StartButton().Matches(html).Select(button => button.Groups[1].Value)];
 
     private async Task AddBlockAsync(DateTimeOffset startsAt, DateTimeOffset endsAt, string? reason)
     {
@@ -287,4 +292,7 @@ public sealed class QuoteTimeTests(RunningApp app) : IAsyncLifetime
         Assert.True(main >= 0, page);
         return page[main..];
     }
+
+    [GeneratedRegex(">(\\d{2}:\\d{2})</button></li>")]
+    private static partial Regex StartButton();
 }

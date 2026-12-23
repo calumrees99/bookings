@@ -323,6 +323,36 @@ namespace Infrastructure.Migrations
                     b.ToTable("Estimates");
                 });
 
+            modelBuilder.Entity("Infrastructure.StoredHold", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("EndsAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("EstimateId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("HeldUntil")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("StartsAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EstimateId");
+
+                    b.HasIndex("StartsAt");
+
+                    b.ToTable("Holds", t =>
+                        {
+                            t.HasCheckConstraint("CK_Holds_EndsAfterStart", "[EndsAt] > [StartsAt]");
+                        });
+                });
+
             modelBuilder.Entity("Infrastructure.StoredPriceList", b =>
                 {
                     b.Property<int>("Version")
@@ -586,6 +616,15 @@ namespace Infrastructure.Migrations
                     b.HasOne("Infrastructure.CaseStudy", null)
                         .WithMany("Photos")
                         .HasForeignKey("CaseStudyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Infrastructure.StoredHold", b =>
+                {
+                    b.HasOne("Infrastructure.StoredEstimate", null)
+                        .WithMany()
+                        .HasForeignKey("EstimateId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

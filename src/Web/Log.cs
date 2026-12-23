@@ -16,4 +16,13 @@ internal static partial class Log
 
     [LoggerMessage(EventId = 5, Level = LogLevel.Information, Message = "Estimate {EstimateId} saved")]
     public static partial void EstimateSaved(ILogger logger, Guid estimateId);
+
+    [LoggerMessage(EventId = 6, Level = LogLevel.Information, Message = "Hold {HoldId} made for estimate {EstimateId}")]
+    public static partial void HoldMade(ILogger logger, Guid holdId, Guid estimateId);
+
+    [LoggerMessage(EventId = 7, Level = LogLevel.Information, Message = "Hold not made for estimate {EstimateId}, because the time is not free")]
+    public static partial void HoldRefused(ILogger logger, Guid estimateId);
+
+    [LoggerMessage(EventId = 8, Level = LogLevel.Information, Message = "Hold not made for estimate {EstimateId}, because its internet address sent too many")]
+    public static partial void HoldLimited(ILogger logger, Guid estimateId);
 }

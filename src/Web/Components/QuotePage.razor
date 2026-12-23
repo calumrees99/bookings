@@ -21,6 +21,10 @@ else if (_safety == SafetyResult.Clear && Step == TimeStep)
 {
     <TimeStep Week="@Week" />
 }
+else if (_safety == SafetyResult.Clear && Step == DetailsStep)
+{
+    <DetailsStep />
+}
 else
 {
     <h1>Is it safe?</h1>
@@ -50,9 +54,13 @@ else
     /// <summary>The free times for the saved estimate.</summary>
     public const string TimeAddress = $"/quote?step={TimeStep}";
 
+    /// <summary>The held time, where the customer is to give their details.</summary>
+    public const string DetailsAddress = $"/quote?step={DetailsStep}";
+
     private const string JobStep = "job";
     private const string PriceStep = "price";
     private const string TimeStep = "time";
+    private const string DetailsStep = "details";
     private const string Unanswered = "Tick each danger sign that applies, or tick \"None of these apply\". We need to know it is safe before we can go on.";
 
     private SafetyResult _safety;
