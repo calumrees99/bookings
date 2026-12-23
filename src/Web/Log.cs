@@ -13,4 +13,7 @@ internal static partial class Log
 
     [LoggerMessage(EventId = 4, Level = LogLevel.Information, Message = "Enquiry not stored, because its internet address sent too many")]
     public static partial void EnquiryLimited(ILogger logger);
+
+    [LoggerMessage(EventId = 5, Level = LogLevel.Information, Message = "Estimate {EstimateId} saved")]
+    public static partial void EstimateSaved(ILogger logger, Guid estimateId);
 }
