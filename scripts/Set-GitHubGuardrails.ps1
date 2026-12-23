@@ -3,13 +3,17 @@
 # Needs the GitHub CLI (winget install --id GitHub.cli) and an account that is an admin of the repository.
 # Usage: powershell -ExecutionPolicy Bypass -File .\scripts\Set-GitHubGuardrails.ps1
 #
-# -RequireApproval makes a code owner's approval required. Set-ClaudeIdentity.ps1 uses it once Claude can open
-# pull requests as itself. Leaving it out keeps the current choice. If nothing can be merged, turn it off from
-# a PowerShell window with: .\scripts\Set-GitHubGuardrails.ps1 -RequireApproval:$false
+# -OwnerApproval makes a code owner's approval required on changes to the files in .github/CODEOWNERS.
+# -AutoMerge lets pull requests merge by themselves once every rule is met, and deletes their branches afterwards.
+# Set-ClaudeIdentity.ps1 uses both, once it has proved that they are safe. Leaving one out keeps the current choice,
+# except that auto-merge is never left on without owner approval.
+# To turn one off, for example if nothing can be merged, use a PowerShell window:
+# .\scripts\Set-GitHubGuardrails.ps1 -OwnerApproval:$false
 
 param(
     [string]$Repository = 'calumrees99/bookings',
-    [switch]$RequireApproval
+    [switch]$OwnerApproval,
+    [switch]$AutoMerge
 )
 
 Set-StrictMode -Version Latest
@@ -104,15 +108,15 @@ Invoke-GitHub PUT "repos/$Repository/actions/permissions" ($body | ConvertTo-Jso
 
 # 2. Protect main.
 $wanted = $ruleset | ConvertFrom-Json
-$approval = $RequireApproval.IsPresent
+$approval = $OwnerApproval.IsPresent
 # Assigning first unrolls the list, which Windows PowerShell otherwise passes on as one object.
 $rulesets = Invoke-GitHub GET "repos/$Repository/rulesets?includes_parents=false&per_page=100"
 $existing = @($rulesets | Where-Object { $_.name -eq $wanted.name })
 if ($existing.Count -gt 0) {
     $current = Invoke-GitHub GET "repos/$Repository/rulesets/$($existing[0].id)"
-    if (-not $PSBoundParameters.ContainsKey('RequireApproval')) {
+    if (-not $PSBoundParameters.ContainsKey('OwnerApproval')) {
         $rule = $current.rules | Where-Object { $_.type -eq 'pull_request' }
-        $approval = [bool]($rule -and $rule.parameters.required_approving_review_count -gt 0)
+        $approval = [bool]($rule -and $rule.parameters.require_code_owner_review)
     }
 
     # Keep required checks that something else added, because saving replaces the whole ruleset.
@@ -128,9 +132,10 @@ if ($existing.Count -gt 0) {
     }
 }
 if ($approval) {
-    # Without this file on main, any account that can write could give the approval, including Claude's.
+    # Without this file on main, or with a mistake in it, GitHub would ask nobody.
     Invoke-GitHub GET "repos/$Repository/contents/.github/CODEOWNERS" | Out-Null
-    $ruleset = $ruleset.Replace('"required_approving_review_count": 0', '"required_approving_review_count": 1')
+    $mistakes = (Invoke-GitHub GET "repos/$Repository/codeowners/errors").errors
+    if ($mistakes) { throw "GitHub found a mistake in .github/CODEOWNERS. $($mistakes[0].message)" }
     $ruleset = $ruleset.Replace('"require_code_owner_review": false', '"require_code_owner_review": true')
 }
 if ($existing.Count -gt 0) {
@@ -156,9 +161,9 @@ $types = @($saved.rules | ForEach-Object { $_.type })
 $missing = @($wanted.rules | ForEach-Object { $_.type } | Where-Object { $types -notcontains $_ })
 Write-Result ($saved.enforcement -eq 'active' -and $missing.Count -eq 0) "Ruleset '$($wanted.name)' is active with every rule"
 $rule = $saved.rules | Where-Object { $_.type -eq 'pull_request' }
-$required = $rule.parameters.required_approving_review_count -eq 1 -and $rule.parameters.require_code_owner_review
-if ($approval) { Write-Result $required "A code owner's approval is required to merge" }
-else { Write-Host '      No approval is required to merge' }
+$protected = $rule.parameters.require_code_owner_review
+if ($approval) { Write-Result $protected "Guardrail changes need a code owner's approval" }
+else { Write-Host '      Guardrail changes need no approval' }
 
 $security = $repo.security_and_analysis
 Write-Result ($security.secret_scanning.status -eq 'enabled') 'Secret scanning is on'
@@ -168,6 +173,21 @@ $reply = Invoke-GitHub GET "repos/$Repository/code-scanning/alerts?state=open&to
 $alerts = @($reply | Where-Object { $_ })
 Write-Result ($alerts.Count -eq 0) "CodeQL has no open alerts (found $($alerts.Count))"
 $alerts | ForEach-Object { Write-Host "      $($_.rule.description): $($_.html_url)" }
+
+# 4. Allow auto-merge last, and only if the rules that replace a person's approval are really on.
+# Turning owner approval off turns auto-merge off too. Otherwise guardrail changes would merge unseen.
+if ($PSBoundParameters.ContainsKey('AutoMerge') -or -not $approval) {
+    if ($AutoMerge) {
+        $checks = ($saved.rules | Where-Object { $_.type -eq 'required_status_checks' }).parameters.required_status_checks
+        if ($checks.context -notcontains 'Spec approved') {
+            throw 'Auto-merge stays off, because main does not require an approved specification. Run Enable-SpecApprovedCheck.ps1 first.'
+        }
+        if ($failed -or -not $protected) { throw 'Auto-merge stays off, because the guardrails above are not all on.' }
+    }
+    $body = @{ allow_auto_merge = $AutoMerge.IsPresent; delete_branch_on_merge = $true } | ConvertTo-Json
+    $repo = Invoke-GitHub PATCH "repos/$Repository" $body
+    Write-Result ($repo.allow_auto_merge -eq $AutoMerge.IsPresent) "Auto-merge is set to $($AutoMerge.IsPresent)"
+}
 
 if ($failed) { exit 1 }
 $global:LASTEXITCODE = 0

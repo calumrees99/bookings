@@ -1,3 +1,29 @@
-# With approval turned on, only a listed owner's approval lets a pull request merge.
+# The guardrails. A pull request that changes any of these needs an owner's approval. Everything else merges by
+# itself once its checks pass. Set-GitHubGuardrails.ps1 -OwnerApproval turns this on.
 # GitHub reads this file from main, so a pull request cannot change who approves it.
-* @calumrees99
+
+# How work is checked, and the rules Claude follows.
+/.github/                 @calumrees99
+/.claude/                 @calumrees99
+CLAUDE.md                 @calumrees99
+/docs/coding-standards.md @calumrees99
+/scripts/                 @calumrees99
+/containers/              @calumrees99
+/tests/ArchitectureTests/ @calumrees99
+
+# What gets built in Azure, and what it costs.
+/infra/                   @calumrees99
+
+# Settings that make a check stricter or looser, in any folder.
+.editorconfig             @calumrees99
+.globalconfig             @calumrees99
+Directory.Build.*         @calumrees99
+BannedSymbols.txt         @calumrees99
+CodeMetricsConfig.txt     @calumrees99
+.checkov.y*ml             @calumrees99
+.tflint.hcl               @calumrees99
+.trivyignore*             @calumrees99
+trivy.yaml                @calumrees99
+.betterleaks*             @calumrees99
+.gitleaks*                @calumrees99
+zizmor.y*ml               @calumrees99

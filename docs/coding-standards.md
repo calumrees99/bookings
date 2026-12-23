@@ -150,18 +150,25 @@ These rules block a merge once an admin has run `scripts/Enable-SpecApprovedChec
 | PR-2 | The description links an issue, such as `Closes #12`. | Linter: `check-pr.sh` |
 | PR-3 | Aim for 400 changed lines or fewer, not counting lock files and migrations. | Linter: `check-pr.sh`, warns only |
 | PR-4 | `main` changes only by squash-merged pull request, with every check passing. | Setting: ruleset |
-| PR-5 | A person approves and merges. Claude never does. | Setting: ruleset with a code owner's approval, once turned on. `.claude/settings.json` also denies Claude `gh pr merge` |
+| PR-5 | A pull request merges by itself once every check passes. A change to a guardrail also needs Calum's approval. Claude never approves, and never merges by hand. | Setting: ruleset with code owner review, and auto-merge. `.claude/settings.json` also denies Claude `gh pr merge` |
 | PR-6 | The description says what changed, why, how it was tested, and why any new package is needed. | Review |
 | PR-7 | Claude cannot change workflows or repository settings. | Setting: GitHub App permissions, checked by `prove-identity` |
 
-### Who opens and approves
+### Who opens, approves and merges
 
+- **Calum approves the work.** The `spec-approved` label on the issue is the one manual step for ordinary work.
 - **Claude opens.** Claude works in the container in `containers/claude`, as its own private GitHub App. A second container holds the app's private key and gives Claude only a token that lasts an hour.
-- **Calum approves.** `.github/CODEOWNERS` makes Calum the owner of every file, and the ruleset requires an owner's approval. An approval from Claude or any other app does not count. A new push cancels an earlier approval. GitHub's extra approval for unattributed changes is off, because Calum is the only person who can approve and could not give a second one.
-- **Calum's own pull requests cannot be merged.** GitHub does not let an author approve their own work. This includes pull requests that a Claude project thread opens under Calum's account. Ask Claude in the container to open the pull request instead, from the same branch.
-- **Workflow changes need both.** Claude opens the pull request, Calum pushes the change to `.github/workflows` to its branch, then approves it.
+- **GitHub merges.** A third container sets each pull request to merge by itself, and updates its branch when `main` moves on. It covers every pull request from a branch in this repository, including Calum's. A draft is left alone. If Docker Desktop is not running, new pull requests wait.
+- **Calum approves guardrail changes.** `.github/CODEOWNERS` lists them: workflows, scripts, containers, the rule tests, Terraform, these standards, Claude's rules, and the settings of each analyzer and scanner. An approval from Claude or any other app does not count. GitHub's extra approval for unattributed changes is off, because nobody else could give it.
 
-An admin turns this on with `scripts/Set-ClaudeIdentity.ps1`. It creates the app, proves that it works, and only then runs `scripts/Set-GitHubGuardrails.ps1 -RequireApproval`. Until it has run, the ruleset requires no approval. If a mistake here ever blocks every merge, `-RequireApproval:$false` turns the approval off again.
+Two cases need more than that:
+
+- **A guardrail change opened under Calum's account cannot merge.** GitHub does not let an author approve their own work. This includes pull requests that a Claude project thread opens. Ask Claude in the container to open the pull request from the same branch.
+- **A workflow change needs Calum to push it.** Claude opens the pull request, then Calum pushes the change to its branch, approves it and merges it. Claude's app may not touch workflows.
+
+What this does not catch: Claude can still weaken an ordinary test, add a package, or suppress a rule with a reason, and that merges if the checks pass.
+
+An admin turns this on with `scripts/Set-ClaudeIdentity.ps1`, after `scripts/Enable-SpecApprovedCheck.ps1`. Until then nothing merges by itself, and nothing needs approval. If a mistake here ever blocks every merge, run `scripts/Set-GitHubGuardrails.ps1 -OwnerApproval:$false`. To stop pull requests merging by themselves, use `-AutoMerge:$false`.
 
 Do not open the container through an editor's dev container feature. Editors can pass the computer's own GitHub sign-in into it.
 
@@ -172,6 +179,7 @@ A small sample project passes these checks. I then broke rules on purpose and co
 - **Seen to fail as intended:** APP-2 to APP-6, APP-8, APP-10, APP-11, TST-4, NAM-1 to NAM-4, SEC-1, SEC-2, SEC-4 and SEC-5 (linter part), SEC-6, SEC-7, CON-1, CON-2, IAC-1 to IAC-4, IAC-6, IAC-7, GHA-1 to GHA-9, PR-1 to PR-3. Also the method length limit, the `Domain` coverage limit in TST-2, skipped tests and fixed waits in TST-5, the clock ban in APP-7, and the unused usings, unused members and TODO checks in APP-9.
 - **Seen to work on GitHub, 22 December 2026:** the standards checks, Trivy and CodeQL passed on the first push, and CodeQL had no open alerts. GitHub refused a direct push to `main` (PR-4). Secret scanning, push protection and the setting that requires SHA pinning (GHA-1) read back as on.
 - **Not tested yet:** Trivy, CodeQL, push protection and required SHA pinning have not been seen to block a deliberate fault. Playwright needs the real application. The integration tests cover one page and one table so far. The production environment (IAC-8) does not exist yet. The unused-parameter and unused-class checks in APP-9 and the version pins in IAC-5 are configured but were not triggered.
+- **Not tested yet, Claude's identity:** `scripts/Set-ClaudeIdentity.ps1` and auto-merge have run only against a stand-in for GitHub.
 
 Three limits to know about:
 
@@ -195,4 +203,3 @@ Change this file, the tool's configuration and `CLAUDE.md` in one pull request. 
 - [zizmor audits](https://docs.zizmor.sh/audits/)
 - [Betterleaks](https://github.com/betterleaks/betterleaks)
 - [How Claude Code reads CLAUDE.md](https://code.claude.com/docs/en/memory)
-- **Not tested yet, Claude's identity:** `scripts/Set-ClaudeIdentity.ps1` has run only against a stand-in for GitHub.
