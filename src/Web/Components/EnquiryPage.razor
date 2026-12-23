@@ -1,0 +1,129 @@
+@page "/enquiry"
+@attribute [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+@using Domain
+@using Infrastructure
+@inject AppDbContext Database
+@inject TimeProvider Time
+@inject FormLimit FormLimit
+@inject NavigationManager Navigation
+@inject ILogger<EnquiryPage> Logger
+@* Story S7, first part. Nobody is told about an enquiry until sign-in and emails are built, so real customers must not use this yet. *@
+<SiteTitle Page="Send an enquiry" />
+<p><strong>If there is a fire or someone is hurt, <a href="tel:999">call 999</a> now.</strong></p>
+@if (_danger)
+{
+    <SafetyAdvice />
+}
+else
+{
+    @if (Step == ReceivedStep)
+    {
+        <h1>We have received your enquiry</h1>
+        <p>If it is urgent, please phone us.</p>
+        <p><PhoneLink Number="@Settings.Phone" /></p>
+    }
+    else
+    {
+        <h1>Send an enquiry</h1>
+        <p>Ask a question, or tell us about a job that cannot be priced online.</p>
+        <ProblemList Problems="_problems" />
+        <form method="post" action="/enquiry" @formname="enquiry" @onsubmit="SendAsync">
+            <AntiforgeryToken />
+            <p><label for="name">@EnquiryAnswers.NameLabel</label><br><input id="name" name="Name" autocomplete="name" maxlength="@PersonName.MostCharacters" value="@Name"></p>
+            <p><label for="email">@EnquiryAnswers.EmailLabel</label><br><input id="email" name="Email" type="email" autocomplete="email" maxlength="@EmailAddress.MostCharacters" value="@Email"></p>
+            <p><label for="phone">@EnquiryAnswers.PhoneLabel</label><br><input id="phone" name="Phone" type="tel" autocomplete="tel" size="16" value="@Phone"></p>
+            <p><label for="postcode">@EnquiryAnswers.PostcodeLabel</label><br><input id="postcode" name="Postcode" autocomplete="postal-code" size="8" value="@Postcode"></p>
+            <p><label for="message">@EnquiryAnswers.MessageLabel</label><br><textarea id="message" name="Message" rows="8" maxlength="@MessageText.MostCharacters">@Message</textarea></p>
+            @* A trap for programs that fill in every field. People never see it, and screen readers and the keyboard skip it. *@
+            <div class="trap" aria-hidden="true">
+                <label for="website">Leave this empty</label>
+                <input id="website" name="Website" tabindex="-1" autocomplete="off">
+            </div>
+            <p>We use these details only to deal with your enquiry. Read our <a href="/privacy">privacy notice</a>.</p>
+            <p><button type="submit">Send</button></p>
+        </form>
+    }
+}
+
+@code {
+    private const string ReceivedStep = "received";
+
+    private bool _danger;
+    private IReadOnlyList<string> _problems = [];
+
+    [CascadingParameter]
+    public required HttpContext HttpContext { get; set; }
+
+    [CascadingParameter]
+    public required BusinessSettings Settings { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Step { get; set; }
+
+    [SupplyParameterFromForm(FormName = "enquiry")]
+    public string? Name { get; set; }
+
+    [SupplyParameterFromForm(FormName = "enquiry")]
+    public string? Email { get; set; }
+
+    [SupplyParameterFromForm(FormName = "enquiry")]
+    public string? Phone { get; set; }
+
+    [SupplyParameterFromForm(FormName = "enquiry")]
+    public string? Postcode { get; set; }
+
+    [SupplyParameterFromForm(FormName = "enquiry")]
+    public string? Message { get; set; }
+
+    /// <summary>The trap field. Anything in it means a program filled in the form.</summary>
+    [SupplyParameterFromForm(FormName = "enquiry")]
+    public string? Website { get; set; }
+
+    protected override void OnInitialized()
+    {
+        // Blazor handles a form only if the page shows it, so a form that is sent is checked in SendAsync instead.
+        _danger = !HttpMethods.IsPost(HttpContext.Request.Method) && SafetyAnswer.Read(HttpContext.Request) == SafetyResult.Danger;
+    }
+
+    private async Task SendAsync()
+    {
+        if (SafetyAnswer.Read(HttpContext.Request) == SafetyResult.Danger)
+        {
+            _danger = true;
+            return;
+        }
+
+        EnquiryAnswers answers = new() { Name = Name, Email = Email, Phone = Phone, Postcode = Postcode, Message = Message };
+        _problems = answers.Problems();
+        if (_problems.Count > 0)
+        {
+            return;
+        }
+
+        if (!FormLimit.Allows(HttpContext, FormLimit.Enquiry))
+        {
+            Log.EnquiryLimited(Logger);
+            HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+            _problems = [$"This form has been sent too many times from your internet connection. Please call {Settings.Phone} instead."];
+            return;
+        }
+
+        await StoreUnlessTrappedAsync(answers);
+        Navigation.NavigateTo($"/enquiry?step={ReceivedStep}");
+    }
+
+    // A filled-in trap leads to the same page as a stored enquiry, so that the program cannot tell.
+    private async Task StoreUnlessTrappedAsync(EnquiryAnswers answers)
+    {
+        if (!string.IsNullOrEmpty(Website))
+        {
+            Log.EnquiryTrapped(Logger);
+            return;
+        }
+
+        Enquiry enquiry = answers.ToEnquiry(Time.GetUtcNow());
+        Database.Enquiries.Add(enquiry);
+        await Database.SaveChangesAsync(HttpContext.RequestAborted);
+        Log.EnquiryReceived(Logger, enquiry.Id);
+    }
+}
