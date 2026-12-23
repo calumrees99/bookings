@@ -29,6 +29,9 @@ public sealed record RequestAnswers
 
     public string? AccessNotes { get; init; }
 
+    /// <summary>Whether the browser sent the early-start box ticked. Only the server decides whether it is needed.</summary>
+    public bool EarlyStart { get; init; }
+
     /// <summary>A message for each wrong answer, in the order the form asks.</summary>
     public IReadOnlyList<string> Problems() =>
     [
@@ -51,7 +54,8 @@ public sealed record RequestAnswers
         AddressLine.FromText(Line1)!,
         AddressLine.FromText(Line2),
         AddressLine.FromText(Town)!,
-        MessageText.FromText(AccessNotes));
+        MessageText.FromText(AccessNotes),
+        EarlyStart);
 
     private static bool IsBlank(string? text) => string.IsNullOrWhiteSpace(text);
 

@@ -332,6 +332,13 @@ namespace Infrastructure.Migrations
                     b.Property<Guid>("CustomerId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTimeOffset?>("EarlyStartAgreedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("EarlyStartWording")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
                     b.Property<DateTimeOffset>("EndsAt")
                         .HasColumnType("datetimeoffset");
 
@@ -380,6 +387,8 @@ namespace Infrastructure.Migrations
 
                     b.ToTable("Bookings", t =>
                         {
+                            t.HasCheckConstraint("CK_Bookings_EarlyStart", "([EarlyStartAgreedAt] IS NULL AND [EarlyStartWording] IS NULL) OR ([EarlyStartAgreedAt] IS NOT NULL AND [EarlyStartWording] IS NOT NULL)");
+
                             t.HasCheckConstraint("CK_Bookings_EndsAfterStart", "[EndsAt] > [StartsAt]");
                         });
                 });
@@ -779,6 +788,29 @@ namespace Infrastructure.Migrations
                             Position = 7,
                             UnitName = "faults"
                         });
+                });
+
+            modelBuilder.Entity("Infrastructure.StoredSender", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("InternetAddress")
+                        .IsRequired()
+                        .HasMaxLength(45)
+                        .HasColumnType("nvarchar(45)");
+
+                    b.Property<DateTimeOffset>("SentAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SentAt");
+
+                    b.HasIndex("InternetAddress", "SentAt");
+
+                    b.ToTable("Senders");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>

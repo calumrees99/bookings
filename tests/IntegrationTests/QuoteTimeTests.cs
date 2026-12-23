@@ -242,6 +242,9 @@ public sealed partial class QuoteTimeTests(RunningApp app) : IAsyncLifetime
         await TypeAsync(page, "Phone number", "07700 900123");
         await TypeAsync(page, "Address line 1", "1 Example Road");
         await TypeAsync(page, "Town or city", "Exampletown");
+
+        // The second week is always within 15 days, so the early-start box is shown (S5.7).
+        await page.GetByRole(AriaRole.Checkbox, new PageGetByRoleOptions { Name = EarlyStart.Wording }).PressAsync("Space");
         await page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Send request" }).PressAsync("Enter");
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = "Your request has been sent" })).ToBeVisibleAsync();
         await AssertNoSidewaysScrollingAsync(page);

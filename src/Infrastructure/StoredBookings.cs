@@ -7,7 +7,8 @@ namespace Infrastructure;
 /// <summary>
 /// Turns a live hold into a requested booking (story S5). The checks and the save are one step in the database, under
 /// the diary lock that <see cref="StoredDiary"/> describes, and save the booking, its customer, address and first
-/// history entry together or not at all.
+/// history entry together or not at all. The limits on requests made online are checked in the same step, so requests
+/// sent together cannot all pass them.
 /// </summary>
 public sealed class StoredBookings(AppDbContext database, StoredDiary diary, StoredHolds holds, TimeProvider time)
 {
@@ -15,12 +16,13 @@ public sealed class StoredBookings(AppDbContext database, StoredDiary diary, Sto
 
     /// <summary>
     /// Books the time that <paramref name="holdId"/> keeps for the estimate, and uses the hold up. When the estimate
-    /// already made a booking, that one is given again and nothing changes.
+    /// already made a booking, that one is given again and nothing changes or counts towards a limit.
     /// </summary>
-    public async Task<BookingResult> RequestAsync(StoredEstimate estimate, Guid? holdId, BookingDetails details, CancellationToken cancellationToken)
+    public async Task<BookingResult> RequestAsync(StoredEstimate estimate, Guid? holdId, BookingDetails details, BookingSender sender, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(estimate);
         ArgumentNullException.ThrowIfNull(details);
+        ArgumentNullException.ThrowIfNull(sender);
         await using IDbContextTransaction transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         await diary.LockAsync(cancellationToken);
         if (await FindForEstimateAsync(estimate.Id, cancellationToken) is { } earlier)
@@ -34,13 +36,26 @@ public sealed class StoredBookings(AppDbContext database, StoredDiary diary, Sto
             return new BookingResult(BookingOutcome.HoldEnded, null);
         }
 
+        if (await IsAtLimitAsync(details.Email, sender, cancellationToken))
+        {
+            return new BookingResult(BookingOutcome.Limited, null);
+        }
+
         if (!await diary.IsFreeForRequestAsync(estimate, hold.StartsAt, cancellationToken))
         {
             return new BookingResult(BookingOutcome.TimeGone, null);
         }
 
-        StoredBooking booking = await AddAsync(estimate, hold, details, cancellationToken);
+        DateTimeOffset now = time.GetUtcNow();
+        bool earlyStart = EarlyStart.IsNeeded(hold.StartsAt, now);
+        if (earlyStart && !details.EarlyStartTicked)
+        {
+            return new BookingResult(BookingOutcome.EarlyStartNeeded, null);
+        }
+
+        StoredBooking booking = await AddAsync(estimate, hold, details, now, earlyStart, cancellationToken);
         await database.Holds.Where(row => row.Id == hold.Id).ExecuteDeleteAsync(cancellationToken);
+        database.Senders.Add(new StoredSender { Id = Guid.NewGuid(), InternetAddress = sender.InternetAddress, SentAt = booking.RequestedAt });
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return new BookingResult(BookingOutcome.Requested, booking);
@@ -50,13 +65,39 @@ public sealed class StoredBookings(AppDbContext database, StoredDiary diary, Sto
     public async Task<StoredBooking?> FindAsync(Guid id, CancellationToken cancellationToken) =>
         await database.Bookings.AsNoTracking().SingleOrDefaultAsync(booking => booking.Id == id, cancellationToken);
 
+    /// <summary>
+    /// Whether the email address already has as many upcoming bookings as it may, or the internet address has sent as
+    /// many requests in the last 24 hours as it may. Upcoming means Requested before its answer deadline, the same test
+    /// as <see cref="AnswerDeadline.IsOpen"/>. Confirmed bookings must count here until their visit starts, once story
+    /// S8 adds them.
+    /// </summary>
+    private async Task<bool> IsAtLimitAsync(EmailAddress email, BookingSender sender, CancellationToken cancellationToken)
+    {
+        DateTimeOffset now = time.GetUtcNow();
+        string key = email.Key;
+        int upcoming = await database.Bookings
+            .Join(database.Customers.Where(customer => customer.EmailKey == key), booking => booking.CustomerId, customer => customer.Id, (booking, _) => booking)
+            .CountAsync(booking => booking.State == BookingState.Requested && now < booking.AnswerBy, cancellationToken);
+        if (upcoming >= sender.Limits.PerEmail)
+        {
+            return true;
+        }
+
+        DateTimeOffset after = SenderWindow.CountsAfter(now);
+        int sent = await database.Senders.CountAsync(row => row.InternetAddress == sender.InternetAddress && row.SentAt > after, cancellationToken);
+        return sent >= sender.Limits.PerInternetAddress;
+    }
+
     private async Task<StoredBooking?> FindForEstimateAsync(Guid estimateId, CancellationToken cancellationToken) =>
         await database.Bookings.AsNoTracking().SingleOrDefaultAsync(booking => booking.EstimateId == estimateId, cancellationToken);
 
-    /// <summary>Adds the booking and what it needs to the database context, without saving.</summary>
-    private async Task<StoredBooking> AddAsync(StoredEstimate estimate, StoredHold hold, BookingDetails details, CancellationToken cancellationToken)
+    /// <summary>
+    /// Adds the booking and what it needs to the database context, without saving. The early-start tick is stored only
+    /// when <paramref name="earlyStart"/> says the box was needed, whatever the browser sent.
+    /// </summary>
+    private async Task<StoredBooking> AddAsync(
+        StoredEstimate estimate, StoredHold hold, BookingDetails details, DateTimeOffset now, bool earlyStart, CancellationToken cancellationToken)
     {
-        DateTimeOffset now = time.GetUtcNow();
         StoredCustomer customer = await FindOrAddCustomerAsync(details, now, cancellationToken);
         StoredAddress address = new()
         {
@@ -82,6 +123,8 @@ public sealed class StoredBookings(AppDbContext database, StoredDiary diary, Sto
             AccessNotes = details.AccessNotes?.Value,
             RequestedAt = now,
             AnswerBy = AnswerDeadline.For(now),
+            EarlyStartAgreedAt = earlyStart ? now : null,
+            EarlyStartWording = earlyStart ? EarlyStart.Wording : null,
         };
         database.Addresses.Add(address);
         database.Bookings.Add(booking);
