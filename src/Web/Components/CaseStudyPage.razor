@@ -10,10 +10,13 @@
     <h1>@_caseStudy.Title</h1>
     <p>@_caseStudy.Area</p>
     <p>@_caseStudy.Story</p>
-    @foreach (Photo photo in _photos)
-    {
-        <p><img src="/case-studies/@_caseStudy.Slug/photos/@photo.Position" alt="@photo.Description"></p>
-    }
+    <div class="photos breakout">
+        @foreach (Photo photo in _photos)
+        {
+            <p><img src="/case-studies/@_caseStudy.Slug/photos/@photo.Position" alt="@photo.Description"></p>
+        }
+    </div>
+    <p class="actions"><a href="/quote">Get a quote</a></p>
     <p><a href="/case-studies">See all our past work</a></p>
 }
 

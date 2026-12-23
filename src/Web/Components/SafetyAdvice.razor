@@ -1,12 +1,14 @@
 @* A qualified electrician must approve this wording before real customers use it. *@
-<h1>Do not wait for a quote</h1>
-<p>What you have told us could be dangerous, so we cannot give you a quote or a visit online.</p>
-<ul>
-    <li><a href="tel:999">Call 999</a> if there is a fire or someone is hurt.</li>
-    <li>If it is safe to reach, turn off the main switch, and do not touch the affected area.</li>
-    <li>If the whole street has lost power, <a href="tel:105">call 105</a>.</li>
-    <li><PhoneLink Number="@Settings.Phone" /> to speak to the electrician.</li>
-</ul>
+<section class="danger">
+    <h1>Do not wait for a quote</h1>
+    <p>What you have told us could be dangerous, so we cannot give you a quote or a visit online.</p>
+    <ul>
+        <li><a href="tel:999">Call 999</a> if there is a fire or someone is hurt.</li>
+        <li>If it is safe to reach, turn off the main switch, and do not touch the affected area.</li>
+        <li>If the whole street has lost power, <a href="tel:105">call 105</a>.</li>
+        <li><PhoneLink Number="@Settings.Phone" /> to speak to the electrician.</li>
+    </ul>
+</section>
 
 @code {
     [CascadingParameter]

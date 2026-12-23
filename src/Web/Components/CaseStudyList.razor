@@ -1,39 +1,8 @@
 @page "/case-studies"
 @attribute [Microsoft.AspNetCore.Authorization.AllowAnonymous]
-@using Infrastructure
-@using Microsoft.EntityFrameworkCore
-@inject AppDbContext Database
 <SiteTitle Page="Our past work" />
-<h1>Our past work</h1>
-@if (_caseStudies.Count == 0)
-{
-    <p>There are no case studies yet.</p>
-}
-else
-{
-    <ul>
-        @foreach (CaseStudy caseStudy in _caseStudies)
-        {
-            <li>
-                <h2><a href="/case-studies/@caseStudy.Slug">@caseStudy.Title</a></h2>
-                <p>@caseStudy.Area</p>
-                <p>@caseStudy.Summary</p>
-            </li>
-        }
-    </ul>
-}
-<p><a href="/">Home</a></p>
-
-@code {
-    private List<CaseStudy> _caseStudies = [];
-
-    [CascadingParameter]
-    public required HttpContext HttpContext { get; set; }
-
-    protected override async Task OnInitializedAsync() =>
-        _caseStudies = await Database.CaseStudies
-            .AsNoTracking()
-            .Where(caseStudy => caseStudy.PublishedAt != null)
-            .OrderByDescending(caseStudy => caseStudy.PublishedAt)
-            .ToListAsync(HttpContext.RequestAborted);
-}
+<div class="band">
+    <h1>Our past work</h1>
+    <CaseStudyCards />
+    <p><a href="/">Home</a></p>
+</div>

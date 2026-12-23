@@ -10,7 +10,7 @@
 @inject ILogger<EnquiryPage> Logger
 @* Story S7, first part. Nobody is told about an enquiry until sign-in and emails are built, so real customers must not use this yet. *@
 <SiteTitle Page="Send an enquiry" />
-<p><strong>If there is a fire or someone is hurt, <a href="tel:999">call 999</a> now.</strong></p>
+<p class="urgent"><strong>If there is a fire or someone is hurt, <a href="tel:999">call 999</a> now.</strong></p>
 @if (_danger)
 {
     <SafetyAdvice />
