@@ -21,18 +21,15 @@
     </dl>
     <p><strong>Estimate. We agree the final price with you before work starts.</strong></p>
     <h2>Choosing a time</h2>
-    <p>Choosing a time online is not ready yet. Please call us to book a visit.</p>
-    <p><PhoneLink Number="@Settings.Phone" /></p>
+    <p><a href="@QuotePage.TimeAddress">Choose a time</a> to see when the electrician is free, or <PhoneLink Number="@Settings.Phone" />.</p>
 }
 else if (_lookup.State == EstimateState.OutOfDate)
 {
-    <h1>Your estimate is out of date</h1>
-    <p>An estimate can be used for @EstimateExpiry.Lifetime.TotalHours hours. Prices may have changed since.</p>
-    <p><a href="@JobQuestions">Answer the questions about the job again</a> to get a new estimate.</p>
+    <OutOfDateEstimate />
 }
 
 @code {
-    private const string JobQuestions = "/quote?step=job";
+    public const string JobQuestions = "/quote?step=job";
 
     private EstimateLookup _lookup = EstimateLookup.None;
 

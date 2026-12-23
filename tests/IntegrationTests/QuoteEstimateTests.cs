@@ -1,9 +1,7 @@
 using System.Net;
-using System.Text.RegularExpressions;
 using Domain;
 using Infrastructure;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -11,13 +9,13 @@ using Xunit;
 namespace IntegrationTests;
 
 /// <summary>Saving an estimate and finding it again at the price step, on a database of their own.</summary>
-public sealed partial class QuoteEstimateTests(RunningApp app) : IAsyncLifetime
+public sealed class QuoteEstimateTests(RunningApp app) : IAsyncLifetime
 {
     private const string JobStep = "/quote?step=job";
     private const string PriceStep = "/quote?step=price";
     private const string CookieName = "quote-estimate";
     private const string Q1 = "Units=1&Bathroom=no&HighCeiling=no&Postcode=ZZ1 1AB";
-    private static readonly Uri Site = new("http://localhost");
+    private static readonly Uri Site = QuoteBrowser.Site;
 
     private readonly AppDbContext _database = app.OpenDatabase("QuoteEstimateTests");
     private readonly MovableTime _time = new(new DateTimeOffset(2026, 12, 23, 10, 0, 0, TimeSpan.Zero));
@@ -39,7 +37,7 @@ public sealed partial class QuoteEstimateTests(RunningApp app) : IAsyncLifetime
     public async Task PriceStep_WhenReloaded_ShowsTheSameEstimate()
     {
         await using WebApplicationFactory<Program> factory = CreateFactory();
-        Browser browser = new(factory);
+        QuoteBrowser browser = new(factory);
         string token = await browser.PassSafetyAsync();
 
         using HttpResponseMessage shown = await browser.SendJobAsync("J1", token, Q1);
@@ -61,7 +59,7 @@ public sealed partial class QuoteEstimateTests(RunningApp app) : IAsyncLifetime
     {
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
         await using WebApplicationFactory<Program> factory = CreateFactory();
-        Browser browser = new(factory);
+        QuoteBrowser browser = new(factory);
         string token = await browser.PassSafetyAsync();
         using HttpResponseMessage before = await browser.SendJobAsync("J1", token, Q1);
 
@@ -93,7 +91,7 @@ public sealed partial class QuoteEstimateTests(RunningApp app) : IAsyncLifetime
     public async Task PriceStep_24HoursLater_ShowsThePriceOnlyUntilTheExactSecond(int secondsOver, bool shown)
     {
         await using WebApplicationFactory<Program> factory = CreateFactory();
-        Browser browser = new(factory);
+        QuoteBrowser browser = new(factory);
         string token = await browser.PassSafetyAsync();
         using HttpResponseMessage made = await browser.SendJobAsync("J1", token, Q1);
 
@@ -117,7 +115,7 @@ public sealed partial class QuoteEstimateTests(RunningApp app) : IAsyncLifetime
     public async Task PriceStep_WithoutACookieThisSiteMade_SendsToTheJobQuestions(string cookie)
     {
         await using WebApplicationFactory<Program> factory = CreateFactory();
-        Browser browser = new(factory);
+        QuoteBrowser browser = new(factory);
         string token = await browser.PassSafetyAsync();
         if (cookie != "missing")
         {
@@ -145,8 +143,8 @@ public sealed partial class QuoteEstimateTests(RunningApp app) : IAsyncLifetime
     public async Task TwoBrowsers_EachSeeOnlyTheirOwnEstimate()
     {
         await using WebApplicationFactory<Program> factory = CreateFactory();
-        Browser first = new(factory);
-        Browser second = new(factory);
+        QuoteBrowser first = new(factory);
+        QuoteBrowser second = new(factory);
         string firstToken = await first.PassSafetyAsync();
         string secondToken = await second.PassSafetyAsync();
         using HttpResponseMessage lights = await first.SendJobAsync("J1", firstToken, Q1);
@@ -166,7 +164,7 @@ public sealed partial class QuoteEstimateTests(RunningApp app) : IAsyncLifetime
     public async Task PriceStep_AfterADangerSignIsTicked_IsForbiddenAndGivesTheAdvice()
     {
         await using WebApplicationFactory<Program> factory = CreateFactory();
-        Browser browser = new(factory);
+        QuoteBrowser browser = new(factory);
         string token = await browser.PassSafetyAsync();
         using HttpResponseMessage made = await browser.SendJobAsync("J1", token, Q1);
 
@@ -186,7 +184,7 @@ public sealed partial class QuoteEstimateTests(RunningApp app) : IAsyncLifetime
     public async Task EstimateCookie_IsHttpOnlyLaxAndSecureOverHttps(string site, bool secure)
     {
         await using WebApplicationFactory<Program> factory = CreateFactory();
-        Browser browser = new(factory, new Uri(site), followRedirects: false);
+        QuoteBrowser browser = new(factory, new Uri(site), followRedirects: false);
         string token = await browser.PassSafetyAsync();
 
         using HttpResponseMessage response = await browser.SendJobAsync("J1", token, Q1);
@@ -207,7 +205,7 @@ public sealed partial class QuoteEstimateTests(RunningApp app) : IAsyncLifetime
     {
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
         await using WebApplicationFactory<Program> factory = CreateFactory();
-        Browser browser = new(factory);
+        QuoteBrowser browser = new(factory);
         string token = await browser.PassSafetyAsync();
         using HttpResponseMessage made = await browser.SendJobAsync("J1", token, Q1);
         StoredEstimate saved = await _database.Estimates.FirstAsync(cancellationToken);
@@ -242,52 +240,5 @@ public sealed partial class QuoteEstimateTests(RunningApp app) : IAsyncLifetime
         int main = page.IndexOf("<main>", StringComparison.Ordinal);
         Assert.True(main >= 0, page);
         return page[main..];
-    }
-
-    [GeneratedRegex("name=\"__RequestVerificationToken\" value=\"([^\"]+)\"")]
-    private static partial Regex TokenField();
-
-    /// <summary>One browser, with cookies the test can read and change.</summary>
-    private sealed class Browser
-    {
-        private readonly HttpClient _client;
-
-        public Browser(WebApplicationFactory<Program> factory, Uri? site = null, bool followRedirects = true)
-        {
-            DelegatingHandler cookies = new CookieContainerHandler(Cookies);
-            _client = followRedirects
-                ? factory.CreateDefaultClient(site ?? Site, new RedirectHandler(), cookies)
-                : factory.CreateDefaultClient(site ?? Site, cookies);
-        }
-
-        public CookieContainer Cookies { get; } = new();
-
-        public Task<HttpResponseMessage> GetAsync(string address) =>
-            _client.GetAsync(new Uri(address, UriKind.Relative), TestContext.Current.CancellationToken);
-
-        /// <summary>Answers "none apply" and returns the form token.</summary>
-        public async Task<string> PassSafetyAsync()
-        {
-            string page = await _client.GetStringAsync(new Uri("/quote", UriKind.Relative), TestContext.Current.CancellationToken);
-            string token = TokenField().Match(page).Groups[1].Value;
-            using HttpResponseMessage answer = await SendAsync("/quote", token, "safety", "NoneApply=true");
-            Assert.True(answer.IsSuccessStatusCode || answer.StatusCode == HttpStatusCode.Redirect);
-            return token;
-        }
-
-        public Task<HttpResponseMessage> SendJobAsync(string job, string token, string answers) =>
-            SendAsync($"{JobStep}&job={job}", token, "job", answers);
-
-        /// <summary>Sends a form. The answers are written like "Units=3&amp;Postcode=ZZ1 1AB".</summary>
-        public async Task<HttpResponseMessage> SendAsync(string address, string token, string form, string answers)
-        {
-            IEnumerable<KeyValuePair<string, string>> fields = answers.Split('&', StringSplitOptions.RemoveEmptyEntries)
-                .Select(answer => answer.Split('=', 2))
-                .Select(parts => KeyValuePair.Create(parts[0], parts[1]))
-                .Append(KeyValuePair.Create("_handler", form))
-                .Append(KeyValuePair.Create("__RequestVerificationToken", token));
-            using FormUrlEncodedContent content = new(fields);
-            return await _client.PostAsync(new Uri(address, UriKind.Relative), content, TestContext.Current.CancellationToken);
-        }
     }
 }
