@@ -214,7 +214,7 @@ public sealed partial class QuoteJobTests(RunningApp app) : IAsyncLifetime
         using HttpResponseMessage response = await SendAsync(client, JobStep, token, "choose", "Job=anything-else");
         string main = await ReadMainAsync(response);
 
-        Assert.Contains("value=\"anything-else\"> Anything else</label>", list, StringComparison.Ordinal);
+        Assert.Contains("value=\"anything-else\" /> Anything else</label>", list, StringComparison.Ordinal);
         Assert.Equal("/enquiry", response.RequestMessage!.RequestUri!.PathAndQuery);
         Assert.Contains("<h1>Send an enquiry</h1>", main, StringComparison.Ordinal);
         Assert.Contains("name=\"Message\"", main, StringComparison.Ordinal);
