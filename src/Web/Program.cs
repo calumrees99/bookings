@@ -1,3 +1,4 @@
+using Domain;
 using Infrastructure;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
@@ -15,6 +16,7 @@ builder.Services.AddDataProtection().SetApplicationName("Bookings").PersistKeysT
 builder.Services.AddRazorComponents();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<SafetyFormLimit>();
+builder.Services.AddScoped<IDriveTimes, PostcodeDriveTimes>();
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie();
 builder.Services.AddAuthorizationBuilder()
     .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
@@ -28,6 +30,7 @@ if (args.Contains("migrate"))
     if (args.Contains("example-data"))
     {
         await ExampleData.AddCaseStudiesAsync(database, app.Services.GetRequiredService<TimeProvider>(), CancellationToken.None);
+        await ExampleData.AddPostcodesAsync(database, CancellationToken.None);
     }
 
     return;

@@ -41,7 +41,7 @@ services:
 
   migrate:
     image: bookings-web
-    # example-data adds invented case studies when there are none.
+    # example-data adds invented case studies when there are none, and any invented postcodes that are missing.
     command: [migrate, example-data]
     volumes: &web-settings
       - type: volume

@@ -30,6 +30,11 @@ namespace Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("BasePostcode")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("nvarchar(8)");
+
                     b.Property<string>("BusinessName")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -48,6 +53,7 @@ namespace Infrastructure.Migrations
                         new
                         {
                             Id = 1,
+                            BasePostcode = "ZZ1 1AA",
                             BusinessName = "Example Electrical",
                             Phone = "07700 900000"
                         });
@@ -134,6 +140,23 @@ namespace Infrastructure.Migrations
                         {
                             t.HasCheckConstraint("CK_CaseStudyPhotos_Description", "TRIM([Description]) <> ''");
                         });
+                });
+
+            modelBuilder.Entity("Infrastructure.PostcodeLocation", b =>
+                {
+                    b.Property<string>("Postcode")
+                        .HasMaxLength(8)
+                        .HasColumnType("nvarchar(8)");
+
+                    b.Property<double>("Latitude")
+                        .HasColumnType("float");
+
+                    b.Property<double>("Longitude")
+                        .HasColumnType("float");
+
+                    b.HasKey("Postcode");
+
+                    b.ToTable("Postcodes");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>

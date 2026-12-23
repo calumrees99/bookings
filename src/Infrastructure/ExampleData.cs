@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Infrastructure;
 
-/// <summary>Invented case studies, with drawings in place of photos, for a local copy. They are not in a migration, so a real database never gets them.</summary>
+/// <summary>Invented case studies, with drawings in place of photos, and invented postcodes, for a local copy. They are not in a migration, so a real database never gets them.</summary>
 public static class ExampleData
 {
     public static async Task AddCaseStudiesAsync(AppDbContext database, TimeProvider clock, CancellationToken cancellationToken)
@@ -52,6 +52,24 @@ public static class ExampleData
                 Story = "This story is still being written.",
                 Area = "Exampleton",
             });
+        await database.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>Adds each invented postcode that is not there yet, so a copy that already has case studies still gets them.</summary>
+    public static async Task AddPostcodesAsync(AppDbContext database, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(database);
+        List<string> stored = await database.Postcodes.Select(row => row.Postcode).ToListAsync(cancellationToken);
+        PostcodeLocation[] invented =
+        [
+            new() { Postcode = "ZZ1 1AA", Latitude = 53.80000, Longitude = -1.55000 },
+            new() { Postcode = "ZZ1 1AB", Latitude = 53.84047, Longitude = -1.55000 },
+            new() { Postcode = "ZZ1 1AD", Latitude = 53.88094, Longitude = -1.55000 },
+            new() { Postcode = "ZZ1 1AE", Latitude = 53.71906, Longitude = -1.55000 },
+            new() { Postcode = "ZZ1 1AF", Latitude = 53.97087, Longitude = -1.55000 },
+            new() { Postcode = "ZZ1 1AG", Latitude = 53.97986, Longitude = -1.55000 },
+        ];
+        database.Postcodes.AddRange(invented.Where(row => !stored.Contains(row.Postcode)));
         await database.SaveChangesAsync(cancellationToken);
     }
 
