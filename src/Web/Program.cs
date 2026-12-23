@@ -1,9 +1,14 @@
+using Infrastructure;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.EntityFrameworkCore;
 using Web;
 using Web.Components;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+// Docker Compose puts the generated connection string here. Elsewhere it is an ordinary setting.
+builder.Configuration.AddKeyPerFile("/run/settings", optional: true);
+builder.Services.AddDbContext<AppDbContext>(options => options.UseSqlServer(builder.Configuration.GetConnectionString("Bookings")));
 builder.Services.AddRazorComponents();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie();
@@ -11,6 +16,13 @@ builder.Services.AddAuthorizationBuilder()
     .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
 WebApplication app = builder.Build();
+if (args.Contains("migrate"))
+{
+    await using AsyncServiceScope scope = app.Services.CreateAsyncScope();
+    await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+    return;
+}
+
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();
