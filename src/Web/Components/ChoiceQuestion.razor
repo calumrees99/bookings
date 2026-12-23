@@ -1,0 +1,22 @@
+@* One question answered by choosing one of a few radio buttons. *@
+<fieldset>
+    <legend>@Question</legend>
+    @foreach ((string value, string label) in Choices)
+    {
+        <p><label><input type="radio" name="@Name" value="@value" checked="@(value == Answer)"> @label</label></p>
+    }
+</fieldset>
+
+@code {
+    [Parameter, EditorRequired]
+    public required string Name { get; set; }
+
+    [Parameter, EditorRequired]
+    public required string Question { get; set; }
+
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<(string Value, string Label)> Choices { get; set; }
+
+    [Parameter]
+    public string? Answer { get; set; }
+}

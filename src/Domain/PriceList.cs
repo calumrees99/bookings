@@ -23,13 +23,13 @@ public sealed record PriceList
         },
         Jobs =
         [
-            Job("J1", "Replace a light fitting the customer supplies", Pounds(55, 90), Pounds(35, 60), 60, 30, 6, JobQuestion.Bathroom, JobQuestion.HighCeiling),
-            Job("J2", "Add a double socket to an existing circuit", Pounds(90, 200), Pounds(60, 150), 120, 60, 4, JobQuestion.Bathroom, JobQuestion.PropertyAge),
-            Job("J3", "Replace a socket or switch front", Pounds(50, 75), Pounds(10, 20), 60, 15, 10, JobQuestion.Bathroom),
-            Job("J4", "Electrical safety report, unit is a bedroom", Pounds(125, 170), Pounds(30, 40), 240, 30, 6),
-            Job("J5", "Replace the consumer unit (fuse box)", Pounds(450, 800), Pounds(0, 0), 480, 0, 1, JobQuestion.PropertyAge),
-            Job("J6", "Add an outdoor socket to an existing circuit", Pounds(100, 300), Pounds(0, 0), 180, 0, 1, JobQuestion.PropertyAge),
-            Job("J7", "Find a fault, first hour only", Pounds(60, 110), Pounds(0, 0), 60, 0, 1),
+            Job("J1", "Replace a light fitting the customer supplies", "lights", Pounds(55, 90), Pounds(35, 60), 60, 30, 6, JobQuestion.Bathroom, JobQuestion.HighCeiling),
+            Job("J2", "Add a double socket to an existing circuit", "sockets", Pounds(90, 200), Pounds(60, 150), 120, 60, 4, JobQuestion.Bathroom, JobQuestion.PropertyAge),
+            Job("J3", "Replace a socket or switch front", "fronts", Pounds(50, 75), Pounds(10, 20), 60, 15, 10, JobQuestion.Bathroom),
+            Job("J4", "Electrical safety report, unit is a bedroom", "bedrooms", Pounds(125, 170), Pounds(30, 40), 240, 30, 6),
+            Job("J5", "Replace the consumer unit (fuse box)", "consumer units", Pounds(450, 800), Pounds(0, 0), 480, 0, 1, JobQuestion.PropertyAge),
+            Job("J6", "Add an outdoor socket to an existing circuit", "outdoor sockets", Pounds(100, 300), Pounds(0, 0), 180, 0, 1, JobQuestion.PropertyAge),
+            Job("J7", "Find a fault, first hour only", "faults", Pounds(60, 110), Pounds(0, 0), 60, 0, 1),
         ],
     };
 
@@ -42,6 +42,7 @@ public sealed record PriceList
     private static PricedJob Job(
         string code,
         string description,
+        string unitName,
         PriceRange firstUnit,
         PriceRange extraUnit,
         int firstVisitMinutes,
@@ -51,6 +52,7 @@ public sealed record PriceList
         {
             Code = code,
             Description = description,
+            UnitName = unitName,
             FirstUnit = firstUnit,
             ExtraUnit = extraUnit,
             FirstVisit = TimeSpan.FromMinutes(firstVisitMinutes),

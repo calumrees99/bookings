@@ -7,6 +7,9 @@ public sealed record PricedJob
 
     public required string Description { get; init; }
 
+    /// <summary>What one unit is, as a plural, such as "lights". The quantity question uses it.</summary>
+    public required string UnitName { get; init; }
+
     public required PriceRange FirstUnit { get; init; }
 
     public required PriceRange ExtraUnit { get; init; }

@@ -45,6 +45,9 @@ namespace Infrastructure.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<bool>("VatRegistered")
+                        .HasColumnType("bit");
+
                     b.HasKey("Id");
 
                     b.ToTable("BusinessSettings");
@@ -55,7 +58,8 @@ namespace Infrastructure.Migrations
                             Id = 1,
                             BasePostcode = "ZZ1 1AA",
                             BusinessName = "Example Electrical",
-                            Phone = "07700 900000"
+                            Phone = "07700 900000",
+                            VatRegistered = false
                         });
                 });
 
@@ -159,6 +163,245 @@ namespace Infrastructure.Migrations
                     b.ToTable("Postcodes");
                 });
 
+            modelBuilder.Entity("Infrastructure.StoredPriceList", b =>
+                {
+                    b.Property<int>("Version")
+                        .HasColumnType("int");
+
+                    b.Property<long>("HighCeilingExtraHighPence")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("HighCeilingExtraLowPence")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("HighCeilingExtraVisitMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<long>("LongDriveExtraPence")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("LongDriveOverMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<long>("MinimumChargePence")
+                        .HasColumnType("bigint");
+
+                    b.Property<decimal>("OldPropertyMultiplier")
+                        .HasPrecision(6, 4)
+                        .HasColumnType("decimal(6,4)");
+
+                    b.Property<int>("ServiceAreaLimitMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("VatMultiplier")
+                        .HasPrecision(6, 4)
+                        .HasColumnType("decimal(6,4)");
+
+                    b.HasKey("Version");
+
+                    b.ToTable("PriceLists");
+
+                    b.HasData(
+                        new
+                        {
+                            Version = 1,
+                            HighCeilingExtraHighPence = 6000L,
+                            HighCeilingExtraLowPence = 3000L,
+                            HighCeilingExtraVisitMinutes = 30,
+                            LongDriveExtraPence = 1500L,
+                            LongDriveOverMinutes = 20,
+                            MinimumChargePence = 6000L,
+                            OldPropertyMultiplier = 1.20m,
+                            ServiceAreaLimitMinutes = 40,
+                            VatMultiplier = 1.20m
+                        });
+                });
+
+            modelBuilder.Entity("Infrastructure.StoredPricedJob", b =>
+                {
+                    b.Property<int>("Version")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Code")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<bool>("AsksBathroom")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("AsksHighCeiling")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("AsksPropertyAge")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<long>("ExtraUnitHighPence")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("ExtraUnitLowPence")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("ExtraVisitPerUnitMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<long>("FirstUnitHighPence")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("FirstUnitLowPence")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("FirstVisitMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MostUnits")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UnitName")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("Version", "Code");
+
+                    b.ToTable("PricedJobs");
+
+                    b.HasData(
+                        new
+                        {
+                            Version = 1,
+                            Code = "J1",
+                            AsksBathroom = true,
+                            AsksHighCeiling = true,
+                            AsksPropertyAge = false,
+                            Description = "Replace a light fitting the customer supplies",
+                            ExtraUnitHighPence = 6000L,
+                            ExtraUnitLowPence = 3500L,
+                            ExtraVisitPerUnitMinutes = 30,
+                            FirstUnitHighPence = 9000L,
+                            FirstUnitLowPence = 5500L,
+                            FirstVisitMinutes = 60,
+                            MostUnits = 6,
+                            Position = 1,
+                            UnitName = "lights"
+                        },
+                        new
+                        {
+                            Version = 1,
+                            Code = "J2",
+                            AsksBathroom = true,
+                            AsksHighCeiling = false,
+                            AsksPropertyAge = true,
+                            Description = "Add a double socket to an existing circuit",
+                            ExtraUnitHighPence = 15000L,
+                            ExtraUnitLowPence = 6000L,
+                            ExtraVisitPerUnitMinutes = 60,
+                            FirstUnitHighPence = 20000L,
+                            FirstUnitLowPence = 9000L,
+                            FirstVisitMinutes = 120,
+                            MostUnits = 4,
+                            Position = 2,
+                            UnitName = "sockets"
+                        },
+                        new
+                        {
+                            Version = 1,
+                            Code = "J3",
+                            AsksBathroom = true,
+                            AsksHighCeiling = false,
+                            AsksPropertyAge = false,
+                            Description = "Replace a socket or switch front",
+                            ExtraUnitHighPence = 2000L,
+                            ExtraUnitLowPence = 1000L,
+                            ExtraVisitPerUnitMinutes = 15,
+                            FirstUnitHighPence = 7500L,
+                            FirstUnitLowPence = 5000L,
+                            FirstVisitMinutes = 60,
+                            MostUnits = 10,
+                            Position = 3,
+                            UnitName = "fronts"
+                        },
+                        new
+                        {
+                            Version = 1,
+                            Code = "J4",
+                            AsksBathroom = false,
+                            AsksHighCeiling = false,
+                            AsksPropertyAge = false,
+                            Description = "Electrical safety report, unit is a bedroom",
+                            ExtraUnitHighPence = 4000L,
+                            ExtraUnitLowPence = 3000L,
+                            ExtraVisitPerUnitMinutes = 30,
+                            FirstUnitHighPence = 17000L,
+                            FirstUnitLowPence = 12500L,
+                            FirstVisitMinutes = 240,
+                            MostUnits = 6,
+                            Position = 4,
+                            UnitName = "bedrooms"
+                        },
+                        new
+                        {
+                            Version = 1,
+                            Code = "J5",
+                            AsksBathroom = false,
+                            AsksHighCeiling = false,
+                            AsksPropertyAge = true,
+                            Description = "Replace the consumer unit (fuse box)",
+                            ExtraUnitHighPence = 0L,
+                            ExtraUnitLowPence = 0L,
+                            ExtraVisitPerUnitMinutes = 0,
+                            FirstUnitHighPence = 80000L,
+                            FirstUnitLowPence = 45000L,
+                            FirstVisitMinutes = 480,
+                            MostUnits = 1,
+                            Position = 5,
+                            UnitName = "consumer units"
+                        },
+                        new
+                        {
+                            Version = 1,
+                            Code = "J6",
+                            AsksBathroom = false,
+                            AsksHighCeiling = false,
+                            AsksPropertyAge = true,
+                            Description = "Add an outdoor socket to an existing circuit",
+                            ExtraUnitHighPence = 0L,
+                            ExtraUnitLowPence = 0L,
+                            ExtraVisitPerUnitMinutes = 0,
+                            FirstUnitHighPence = 30000L,
+                            FirstUnitLowPence = 10000L,
+                            FirstVisitMinutes = 180,
+                            MostUnits = 1,
+                            Position = 6,
+                            UnitName = "outdoor sockets"
+                        },
+                        new
+                        {
+                            Version = 1,
+                            Code = "J7",
+                            AsksBathroom = false,
+                            AsksHighCeiling = false,
+                            AsksPropertyAge = false,
+                            Description = "Find a fault, first hour only",
+                            ExtraUnitHighPence = 0L,
+                            ExtraUnitLowPence = 0L,
+                            ExtraVisitPerUnitMinutes = 0,
+                            FirstUnitHighPence = 11000L,
+                            FirstUnitLowPence = 6000L,
+                            FirstVisitMinutes = 60,
+                            MostUnits = 1,
+                            Position = 7,
+                            UnitName = "faults"
+                        });
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
                 {
                     b.Property<int>("Id")
@@ -187,9 +430,23 @@ namespace Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Infrastructure.StoredPricedJob", b =>
+                {
+                    b.HasOne("Infrastructure.StoredPriceList", null)
+                        .WithMany("Jobs")
+                        .HasForeignKey("Version")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Infrastructure.CaseStudy", b =>
                 {
                     b.Navigation("Photos");
+                });
+
+            modelBuilder.Entity("Infrastructure.StoredPriceList", b =>
+                {
+                    b.Navigation("Jobs");
                 });
 #pragma warning restore 612, 618
         }

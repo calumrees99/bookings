@@ -1,0 +1,171 @@
+@using Domain
+@using Infrastructure
+@inject StoredPriceLists PriceLists
+@inject IDriveTimes DriveTimes
+@inject FormLimit FormLimit
+@inject NavigationManager Navigation
+@* The questions about the job and the estimate (story S3). QuotePage shows this only after the safety questions are passed. *@
+@if (_priceList is null)
+{
+}
+else if (_estimate is not null && _request is not null && _job is not null)
+{
+    <h1>Your estimate</h1>
+    <dl>
+        <dt>Job</dt>
+        <dd>@_job.Description</dd>
+        @if (JobAnswers.AsksUnits(_job))
+        {
+            <dt>How many</dt>
+            <dd>@_request.Units @_job.UnitName</dd>
+        }
+        <dt>Price</dt>
+        <dd>@Display.Pounds(_estimate.Low) to @Display.Pounds(_estimate.High)@(Settings.VatRegistered ? ", including VAT" : "")</dd>
+        <dt>Visit</dt>
+        <dd>About @Display.Duration(_estimate.Visit)</dd>
+    </dl>
+    <p><strong>Estimate. We agree the final price with you before work starts.</strong></p>
+    <h2>Choosing a time</h2>
+    <p>Choosing a time online is not ready yet. Please call us to book a visit.</p>
+    <p><PhoneLink Number="@Settings.Phone" /></p>
+}
+else if (_refusal is not null)
+{
+    <h1>We cannot give a price online</h1>
+    <p>@_refusal</p>
+    <p>Please call us to talk about the job.</p>
+    <p><PhoneLink Number="@Settings.Phone" /></p>
+}
+else if (_job is null)
+{
+    <h1>What job do you need?</h1>
+    <ProblemList Problems="_problems" />
+    <form method="post" action="/quote?step=job" @formname="choose" @onsubmit="Choose">
+        <AntiforgeryToken />
+        <fieldset>
+            <legend>Choose the job that matches best.</legend>
+            @foreach (PricedJob job in _priceList.Jobs)
+            {
+                <p><label><input type="radio" name="Job" value="@job.Code" checked="@(job.Code == Chosen)"> @job.Description</label></p>
+            }
+        </fieldset>
+        <p><button type="submit">Continue</button></p>
+    </form>
+}
+else
+{
+    <h1>About the job</h1>
+    <p>@_job.Description. <a href="/quote?step=job">Choose a different job</a></p>
+    <ProblemList Problems="_problems" />
+    <form method="post" action="@JobAddress(_job)" @formname="job" @onsubmit="EstimateAsync">
+        <AntiforgeryToken />
+        @if (JobAnswers.AsksUnits(_job))
+        {
+            <p><label for="units">@JobAnswers.UnitsQuestion(_job)</label><br><input id="units" name="Units" inputmode="numeric" size="4" value="@Units"></p>
+        }
+        @if (_job.Asks.Contains(JobQuestion.Bathroom))
+        {
+            <ChoiceQuestion Name="Bathroom" Question="@JobAnswers.BathroomQuestion" Choices="JobAnswers.YesOrNo" Answer="@Bathroom" />
+        }
+        @if (_job.Asks.Contains(JobQuestion.HighCeiling))
+        {
+            <ChoiceQuestion Name="HighCeiling" Question="@JobAnswers.CeilingQuestion" Choices="JobAnswers.YesOrNo" Answer="@HighCeiling" />
+        }
+        @if (_job.Asks.Contains(JobQuestion.PropertyAge))
+        {
+            <ChoiceQuestion Name="Age" Question="@JobAnswers.AgeQuestion" Choices="JobAnswers.Ages" Answer="@Age" />
+        }
+        <p><label for="postcode">@JobAnswers.PostcodeQuestion</label><br><input id="postcode" name="Postcode" autocomplete="postal-code" size="8" value="@Postcode"></p>
+        <p>We use the postcode to work out the travel time.</p>
+        <p><button type="submit">Get an estimate</button></p>
+    </form>
+}
+
+@code {
+    private const string ChooseJob = "What job do you need? Choose one of the jobs.";
+
+    private PriceList? _priceList;
+    private PricedJob? _job;
+    private IReadOnlyList<string> _problems = [];
+    private EstimateRequest? _request;
+    private Estimate? _estimate;
+    private string? _refusal;
+
+    [CascadingParameter]
+    public required HttpContext HttpContext { get; set; }
+
+    [CascadingParameter]
+    public required BusinessSettings Settings { get; set; }
+
+    /// <summary>The code of the chosen job, from the address.</summary>
+    [Parameter]
+    public string? Job { get; set; }
+
+    [SupplyParameterFromForm(FormName = "choose", Name = "Job")]
+    public string? Chosen { get; set; }
+
+    [SupplyParameterFromForm(FormName = "job")]
+    public string? Units { get; set; }
+
+    [SupplyParameterFromForm(FormName = "job")]
+    public string? Bathroom { get; set; }
+
+    [SupplyParameterFromForm(FormName = "job")]
+    public string? HighCeiling { get; set; }
+
+    [SupplyParameterFromForm(FormName = "job")]
+    public string? Age { get; set; }
+
+    [SupplyParameterFromForm(FormName = "job")]
+    public string? Postcode { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _priceList = await PriceLists.CurrentAsync(HttpContext.RequestAborted);
+        _job = _priceList.Jobs.FirstOrDefault(job => job.Code == Job);
+        _problems = Job is not null && _job is null ? [ChooseJob] : [];
+    }
+
+    private static string JobAddress(PricedJob job) => $"/quote?step=job&job={Uri.EscapeDataString(job.Code)}";
+
+    private void Choose()
+    {
+        if (_priceList!.Jobs.FirstOrDefault(job => job.Code == Chosen) is { } chosen)
+        {
+            Navigation.NavigateTo(JobAddress(chosen));
+            return;
+        }
+
+        _problems = [ChooseJob];
+    }
+
+    private async Task EstimateAsync()
+    {
+        if (!FormLimit.Allows(HttpContext, FormLimit.Job))
+        {
+            HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+            _problems = [$"This form has been sent too many times. Wait a minute and try again, or call {Settings.Phone}."];
+            return;
+        }
+
+        JobAnswers answers = new() { Units = Units, Bathroom = Bathroom, HighCeiling = HighCeiling, Age = Age, Postcode = Postcode };
+        _problems = answers.Problems(_job!);
+        if (_problems.Count > 0)
+        {
+            return;
+        }
+
+        // Never log or redirect with the postcode: it would put part of an address in a log or an address bar.
+        DriveResult drive = await DriveTimes.FromBaseAsync(answers.Postcode!, HttpContext.RequestAborted);
+        if (drive.Drive is not { } length)
+        {
+            _refusal = RefusalReason.UnknownPostcode;
+            return;
+        }
+
+        _request = answers.ToRequest(_job!, length, Settings.VatRegistered);
+        EstimateResult result = PriceEstimator.Work(_priceList!, _request);
+        _estimate = result.Estimate;
+        _refusal = result.Refusal is { } refusal ? RefusalReason.For(_job!, refusal) : null;
+    }
+}
