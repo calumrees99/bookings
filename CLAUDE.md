@@ -6,7 +6,7 @@ A website, booking system and CRM for a tradesman. C# on .NET 10 with Blazor, En
 
 ## Commands
 
-- Check everything: `scripts/check.sh`. It needs Docker. Run it before every commit and fix what fails.
+- Check everything: `scripts/check.sh`. It needs Docker. Run it before every commit and fix what fails. Your own container has no Docker, so there run each command in it except the integration tests, and read their result on the pull request.
 - Run the app: `docker compose up --build`, then open http://localhost:8080.
 - Add a migration: `dotnet ef migrations add <Name> --project src/Infrastructure --startup-project src/Web`, after `dotnet tool restore`.
 - Fix formatting: `dotnet format` and `terraform fmt -recursive infra`
@@ -89,4 +89,6 @@ A website, booking system and CRM for a tradesman. C# on .NET 10 with Blazor, En
 - Title: `feat(booking): refuse overlapping slots`. Types: feat, fix, refactor, test, docs, build, ci, chore.
 - The description says what changed, why and how it was tested, and includes `Closes #12`.
 - A suppressed check gives its reason on the same line.
+- A pull request merges by itself once its checks pass. Open it as a draft if it is not ready to merge.
+- Files in `.github/CODEOWNERS` are guardrails, and changing one waits for the owner's approval. Keep such changes in their own pull request.
 - Never approve, merge, force-push or push to `main`.

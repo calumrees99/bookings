@@ -43,7 +43,11 @@ The rules are in [docs/coding-standards.md](docs/coding-standards.md). `CLAUDE.m
 
 ## Work with Claude
 
-Claude runs in a container with its own GitHub identity, so it can open pull requests but cannot approve them, merge them without your approval, or change workflows. With Docker Desktop running, set it up once from PowerShell:
+Claude runs in a container with its own GitHub identity. Its pull requests merge by themselves once every check passes, but only for issues you have approved. Changes to the guardrails, listed in `.github/CODEOWNERS`, also wait for your approval.
+
+This has not been seen to work on GitHub yet.
+
+Run `scripts/Enable-SpecApprovedCheck.ps1` first. Then, with Docker Desktop running, set Claude up once from PowerShell:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\Set-ClaudeIdentity.ps1
@@ -55,4 +59,4 @@ Then start Claude whenever you need it. The first time, sign in with your Claude
 docker compose --file containers/claude/compose.yaml run --rm claude
 ```
 
-The container has its own copy of the repository. Changes reach you only through pull requests.
+The container has its own copy of the repository. Changes reach you only through pull requests. Pull requests are kept up to date and set to merge while Docker Desktop is running.

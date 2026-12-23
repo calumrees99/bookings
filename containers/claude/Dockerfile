@@ -29,6 +29,7 @@ RUN cd /tmp \
 
 COPY --chmod=755 containers/claude/github-token.sh /usr/local/bin/github-token
 COPY --chmod=755 containers/claude/gh.sh /usr/local/bin/gh
+COPY --chmod=755 containers/claude/auto-merge.sh /usr/local/bin/auto-merge
 COPY --chmod=755 containers/claude/start.sh /usr/local/bin/start
 COPY --chmod=755 containers/claude/prove-identity.sh /usr/local/bin/prove-identity
 

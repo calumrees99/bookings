@@ -2,7 +2,8 @@
 #   docker compose --file containers/claude/compose.yaml run --rm claude
 #
 # github-token holds the app's private key and swaps it for tokens that last one hour.
-# claude sees only the current token. Nothing from the computer is shared with either container.
+# auto-merge lets pull requests merge by themselves. It and github-token start again with Docker.
+# claude sees only the current token. Nothing from the computer is shared with any of them.
 # Do not add the Docker socket or a folder from the computer to claude: both would let it reach the key.
 name: bookings-claude
 
@@ -14,6 +15,7 @@ services:
       dockerfile: containers/claude/Dockerfile
     init: true
     command: [github-token, serve]
+    restart: unless-stopped
     environment:
       REPOSITORY: ${REPOSITORY:-calumrees99/bookings}
     volumes:
@@ -26,6 +28,21 @@ services:
       interval: 5s
       timeout: 5s
       retries: 12
+
+  auto-merge:
+    image: bookings-claude
+    init: true
+    command: [auto-merge]
+    restart: unless-stopped
+    environment:
+      REPOSITORY: ${REPOSITORY:-calumrees99/bookings}
+    volumes:
+      - github-token:/run/github-token:ro
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      github-token:
+        condition: service_healthy
 
   claude:
     image: bookings-claude
@@ -43,6 +60,8 @@ services:
     depends_on:
       github-token:
         condition: service_healthy
+      auto-merge:
+        condition: service_started
 
 volumes:
   github-key:
