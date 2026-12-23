@@ -17,6 +17,7 @@ public sealed class EndpointTests(WebApplicationFactory<Program> factory) : ICla
         "/case-studies/{slug}",
         "/case-studies/{slug}/photos/{position:int}",
         "/quote",
+        "/not-found",
     ];
 
     [Fact]
