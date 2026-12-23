@@ -13,4 +13,10 @@ public enum BookingOutcome
 
     /// <summary>Nothing was saved, because the time now breaks a free time rule.</summary>
     TimeGone,
+
+    /// <summary>
+    /// Nothing was saved, because the email address or the internet address has reached its limit. Which one is never
+    /// shown, so that nobody can learn whether an email address is known.
+    /// </summary>
+    Limited,
 }
