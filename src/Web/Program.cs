@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Web;
 using Web.Components;
 
@@ -29,6 +30,11 @@ builder.Services.AddScoped<StoredBookings>();
 builder.Services.AddScoped<QuoteBookings>();
 builder.Services.AddScoped<StoredSenders>();
 builder.Services.AddHostedService<SenderCleanup>();
+builder.Services.AddOptions<EmailOptions>().BindConfiguration(EmailOptions.Section).ValidateDataAnnotations().ValidateOnStart();
+builder.Services.AddSingleton(services => services.GetRequiredService<IOptions<EmailOptions>>().Value.ToSmtpSettings());
+builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
+builder.Services.AddScoped<StoredMessages>();
+builder.Services.AddHostedService<MessageSender>();
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie();
 builder.Services.AddAuthorizationBuilder()
     .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());

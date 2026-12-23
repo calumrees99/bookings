@@ -72,6 +72,11 @@ namespace Infrastructure.Migrations
                     b.Property<TimeOnly>("DayStarts")
                         .HasColumnType("time");
 
+                    b.Property<string>("ElectricianEmail")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("nvarchar(254)");
+
                     b.Property<int>("FurthestAheadDays")
                         .HasColumnType("int");
 
@@ -109,6 +114,7 @@ namespace Infrastructure.Migrations
                             BusinessName = "Example Electrical",
                             DayEnds = new TimeOnly(17, 0, 0),
                             DayStarts = new TimeOnly(8, 0, 0),
+                            ElectricianEmail = "electrician@example.com",
                             FurthestAheadDays = 56,
                             Phone = "07700 900000",
                             SetUpGapMinutes = 10,
@@ -551,6 +557,67 @@ namespace Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Infrastructure.StoredMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("ClaimedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("ClaimedUntil")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Html")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTimeOffset?>("SentAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Subject")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Text")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("To")
+                        .HasMaxLength(254)
+                        .HasColumnType("nvarchar(254)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId", "Code")
+                        .IsUnique();
+
+                    b.HasIndex("State", "CreatedAt");
+
+                    b.ToTable("Messages", t =>
+                        {
+                            t.HasCheckConstraint("CK_Messages_TextOnlyUntilSent", "([State] = 'Waiting' AND [SentAt] IS NULL AND [To] IS NOT NULL AND [Subject] IS NOT NULL AND [Text] IS NOT NULL AND [Html] IS NOT NULL) OR ([State] = 'Sent' AND [SentAt] IS NOT NULL AND [To] IS NULL AND [Subject] IS NULL AND [Text] IS NULL AND [Html] IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Infrastructure.StoredPriceList", b =>
                 {
                     b.Property<int>("Version")
@@ -886,6 +953,15 @@ namespace Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("EstimateId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Infrastructure.StoredMessage", b =>
+                {
+                    b.HasOne("Infrastructure.StoredBooking", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

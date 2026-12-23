@@ -14,6 +14,7 @@ docker compose up --build
 
 Open <http://localhost:8080>. The page shows "Example Electrical", which comes from the `BusinessSettings` table. "See our past work" leads to two invented case studies, which are added only when there are none. If port 8080 is taken, set `WEB_PORT` to another one.
 
+- Read the emails the app sends at <http://localhost:8025>. They go to a test mailbox, Mailpit, and never reach a real person. If port 8025 is taken, set `MAIL_PORT` to another one.
 - Stop it with Ctrl+C. The data is kept.
 - Delete the data and start again: `docker compose down --volumes`
 - The database password is random, made on the first start and kept beside the data. No password is in this repository.

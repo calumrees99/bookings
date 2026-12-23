@@ -19,6 +19,12 @@ public sealed class RunningApp : IAsyncLifetime
 
     public HttpClient Web { get; } = new();
 
+    /// <summary>Mailpit's own API, where a test reads the emails the app sent.</summary>
+    public HttpClient Mailpit { get; } = new();
+
+    /// <summary>Mailpit's SMTP address on this computer, such as "127.0.0.1:55001".</summary>
+    public string SmtpAddress { get; private set; } = "";
+
     public async ValueTask InitializeAsync()
     {
         using CancellationTokenSource limit = new(StartLimit);
@@ -29,6 +35,8 @@ public sealed class RunningApp : IAsyncLifetime
             string databaseAddress = await ComposeAsync(limit.Token, "port", "db", "1433");
             ConnectionString = new SqlConnectionStringBuilder(settings) { DataSource = databaseAddress.Replace(':', ',') }.ConnectionString;
             Web.BaseAddress = new Uri($"http://{await ComposeAsync(limit.Token, "port", "web", "8080")}");
+            Mailpit.BaseAddress = new Uri($"http://{await ComposeAsync(limit.Token, "port", "mailpit", "8025")}");
+            SmtpAddress = await ComposeAsync(limit.Token, "port", "mailpit", "1025");
             await WaitUntilHealthyAsync(limit.Token);
         }
         catch
@@ -41,6 +49,7 @@ public sealed class RunningApp : IAsyncLifetime
     public async ValueTask DisposeAsync()
     {
         Web.Dispose();
+        Mailpit.Dispose();
         await ComposeAsync(CancellationToken.None, "down", "--volumes", "--timeout", "0");
     }
 
@@ -81,6 +90,7 @@ public sealed class RunningApp : IAsyncLifetime
             RedirectStandardError = true,
         };
         start.Environment["WEB_PORT"] = "0";
+        start.Environment["MAIL_PORT"] = "0";
         using Process process = Process.Start(start)!;
         Task<string> output = process.StandardOutput.ReadToEndAsync(cancellationToken);
         Task<string> errors = process.StandardError.ReadToEndAsync(cancellationToken);

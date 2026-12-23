@@ -142,7 +142,7 @@ public sealed partial class QuoteBookingTests(RunningApp app) : IAsyncLifetime
         }
     }
 
-    // S5.4. Emails are not built yet, so there are no messages to count: story S9 must test those.
+    // S5.4
     [Fact]
     public async Task Request_SentTwiceTogetherAndAgainAfterALostReply_MakesOneBooking()
     {
@@ -166,6 +166,8 @@ public sealed partial class QuoteBookingTests(RunningApp app) : IAsyncLifetime
         Assert.Equal(1, await _database.Bookings.CountAsync(TestContext.Current.CancellationToken));
         Assert.Equal(1, await _database.BookingChanges.CountAsync(TestContext.Current.CancellationToken));
         Assert.Equal(1, await _database.Customers.CountAsync(TestContext.Current.CancellationToken));
+        List<MessageCode> messages = await _database.Messages.Select(message => message.Code).ToListAsync(TestContext.Current.CancellationToken);
+        Assert.Equal([MessageCode.N2, MessageCode.N12], messages.Order());
         Array.ForEach(together, response => response.Dispose());
     }
 
@@ -732,6 +734,7 @@ public sealed partial class QuoteBookingTests(RunningApp app) : IAsyncLifetime
     {
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
         await _database.BookingChanges.ExecuteDeleteAsync(cancellationToken);
+        await _database.Messages.ExecuteDeleteAsync(cancellationToken);
         await _database.Bookings.ExecuteDeleteAsync(cancellationToken);
         await _database.Addresses.ExecuteDeleteAsync(cancellationToken);
         await _database.Customers.ExecuteDeleteAsync(cancellationToken);

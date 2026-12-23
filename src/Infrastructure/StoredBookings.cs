@@ -8,7 +8,8 @@ namespace Infrastructure;
 /// Turns a live hold into a requested booking (story S5). The checks and the save are one step in the database, under
 /// the diary lock that <see cref="StoredDiary"/> describes, and save the booking, its customer, address and first
 /// history entry together or not at all. The limits on requests made online are checked in the same step, so requests
-/// sent together cannot all pass them.
+/// sent together cannot all pass them. The emails N12 and N2 are saved in the same step (story S9), so that neither the
+/// booking nor its messages exist without the other.
 /// </summary>
 public sealed class StoredBookings(AppDbContext database, StoredDiary diary, StoredHolds holds, TimeProvider time)
 {
@@ -54,6 +55,7 @@ public sealed class StoredBookings(AppDbContext database, StoredDiary diary, Sto
         }
 
         StoredBooking booking = await AddAsync(estimate, hold, details, now, earlyStart, cancellationToken);
+        await AddMessagesAsync(booking, estimate, details, now, cancellationToken);
         await database.Holds.Where(row => row.Id == hold.Id).ExecuteDeleteAsync(cancellationToken);
         database.Senders.Add(new StoredSender { Id = Guid.NewGuid(), InternetAddress = sender.InternetAddress, SentAt = booking.RequestedAt });
         await database.SaveChangesAsync(cancellationToken);
@@ -137,6 +139,32 @@ public sealed class StoredBookings(AppDbContext database, StoredDiary diary, Sto
             ChangedAt = now,
         });
         return booking;
+    }
+
+    /// <summary>N12 to the email typed for this booking and N2 to the electrician, to be sent by the website in the background.</summary>
+    private async Task AddMessagesAsync(StoredBooking booking, StoredEstimate estimate, BookingDetails details, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        BusinessSettings settings = await database.BusinessSettings.AsNoTracking().SingleAsync(cancellationToken);
+        EmailAddress electrician = EmailAddress.FromText(settings.ElectricianEmail)
+            ?? throw new InvalidOperationException("The electrician's email address in the business settings is not valid.");
+        VisitRequest request = new()
+        {
+            Reference = booking.Reference,
+            StartsAt = booking.StartsAt,
+            AnswerBy = booking.AnswerBy,
+            Job = estimate.UnitName is null ? estimate.JobDescription : $"{estimate.JobDescription} ({estimate.Units} {estimate.UnitName})",
+            Low = estimate.Low,
+            High = estimate.High,
+            VatIncluded = estimate.VatIncluded,
+            Name = details.Name,
+            Phone = details.Phone,
+            Address = [details.Line1.Value, .. details.Line2 is { } line2 ? [line2.Value] : Array.Empty<string>(), details.Town.Value, estimate.Postcode],
+            AccessNotes = details.AccessNotes,
+            BusinessName = settings.BusinessName,
+            BusinessPhone = settings.Phone,
+        };
+        database.Messages.Add(StoredMessage.Waiting(MessageCode.N12, booking.Id, RequestEmails.ForCustomer(request, details.Email), now));
+        database.Messages.Add(StoredMessage.Waiting(MessageCode.N2, booking.Id, RequestEmails.ForElectrician(request, electrician), now));
     }
 
     /// <summary>A known email joins its customer, whose name and phone stay as they were.</summary>

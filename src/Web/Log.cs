@@ -43,4 +43,13 @@ internal static partial class Log
 
     [LoggerMessage(EventId = 14, Level = LogLevel.Warning, Message = "Internet addresses of booking requests not deleted, and will be tried again")]
     public static partial void SendersNotDeleted(ILogger logger, Exception exception);
+
+    [LoggerMessage(EventId = 15, Level = LogLevel.Information, Message = "Message {MessageId} ({Code}) for booking {BookingId} sent, and marked as sent: {Marked}")]
+    public static partial void MessageSent(ILogger logger, Guid messageId, Infrastructure.MessageCode code, Guid bookingId, bool marked);
+
+    [LoggerMessage(EventId = 16, Level = LogLevel.Warning, Message = "Message {MessageId} ({Code}) for booking {BookingId} not sent, because of {Reason}. It stays waiting")]
+    public static partial void MessageNotSent(ILogger logger, Guid messageId, Infrastructure.MessageCode code, Guid bookingId, string reason);
+
+    [LoggerMessage(EventId = 17, Level = LogLevel.Warning, Message = "Waiting messages not checked, because of {Reason}, and will be checked again")]
+    public static partial void MessagesNotChecked(ILogger logger, string reason);
 }

@@ -36,6 +36,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
     public DbSet<StoredSender> Senders => Set<StoredSender>();
 
+    public DbSet<StoredMessage> Messages => Set<StoredMessage>();
+
     /// <summary>The keys that sign form tokens and cookies, kept here so that they survive a restart and every copy shares them.</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
@@ -85,7 +87,24 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             });
         modelBuilder.Entity<StoredSender>().HasIndex(sender => new { sender.InternetAddress, sender.SentAt });
         modelBuilder.Entity<StoredSender>().HasIndex(sender => sender.SentAt);
+        OnMessagesCreating(modelBuilder);
         modelBuilder.Entity<StoredBookingChange>().HasOne<StoredBooking>().WithMany().HasForeignKey(change => change.BookingId).OnDelete(DeleteBehavior.Restrict);
+    }
+
+    private static void OnMessagesCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<StoredMessage>().Property(message => message.Code).HasConversion<string>().HasMaxLength(10);
+        modelBuilder.Entity<StoredMessage>().Property(message => message.State).HasConversion<string>().HasMaxLength(20);
+
+        // A booking has one message of each kind, so a repeated request cannot send a second set.
+        modelBuilder.Entity<StoredMessage>().HasIndex(message => new { message.BookingId, message.Code }).IsUnique();
+        modelBuilder.Entity<StoredMessage>().HasIndex(message => new { message.State, message.CreatedAt });
+        modelBuilder.Entity<StoredMessage>().HasOne<StoredBooking>().WithMany().HasForeignKey(message => message.BookingId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<StoredMessage>().ToTable(
+            table => table.HasCheckConstraint(
+                "CK_Messages_TextOnlyUntilSent",
+                "([State] = 'Waiting' AND [SentAt] IS NULL AND [To] IS NOT NULL AND [Subject] IS NOT NULL AND [Text] IS NOT NULL AND [Html] IS NOT NULL) OR " +
+                "([State] = 'Sent' AND [SentAt] IS NOT NULL AND [To] IS NULL AND [Subject] IS NULL AND [Text] IS NULL AND [Html] IS NULL)"));
     }
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)

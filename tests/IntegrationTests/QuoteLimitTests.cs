@@ -289,6 +289,7 @@ public sealed partial class QuoteLimitTests(RunningApp app) : IAsyncLifetime
     {
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
         await _database.BookingChanges.ExecuteDeleteAsync(cancellationToken);
+        await _database.Messages.ExecuteDeleteAsync(cancellationToken);
         await _database.Bookings.ExecuteDeleteAsync(cancellationToken);
         await _database.Holds.ExecuteDeleteAsync(cancellationToken);
         await _database.Addresses.ExecuteDeleteAsync(cancellationToken);

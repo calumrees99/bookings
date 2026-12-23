@@ -10,7 +10,7 @@
     }
     <div class="key">
         <dt>Price</dt>
-        <dd>@Display.Pounds(Estimate.Low) to @Display.Pounds(Estimate.High)@(Estimate.VatIncluded ? ", including VAT" : "")</dd>
+        <dd>@Domain.Wording.PriceRange(Estimate.Low, Estimate.High, Estimate.VatIncluded)</dd>
     </div>
     <dt>Visit</dt>
     <dd>About @Display.Duration(Estimate.Visit)</dd>

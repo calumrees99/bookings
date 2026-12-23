@@ -14,6 +14,10 @@ public sealed class BusinessSettings
     [MaxLength(20)]
     public required string Phone { get; set; }
 
+    /// <summary>Where emails for the electrician go, such as a new booking request.</summary>
+    [MaxLength(EmailAddress.MostCharacters)]
+    public string ElectricianEmail { get; set; } = "electrician@example.com";
+
     /// <summary>Where drives start, in standard form, such as "ZZ1 1AA".</summary>
     [MaxLength(8)]
     public required string BasePostcode { get; set; }
