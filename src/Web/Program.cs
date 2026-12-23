@@ -15,8 +15,9 @@ builder.Services.AddDbContext<AppDbContext>(options => options.UseSqlServer(buil
 builder.Services.AddDataProtection().SetApplicationName("Bookings").PersistKeysToDbContext<AppDbContext>();
 builder.Services.AddRazorComponents();
 builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddSingleton<SafetyFormLimit>();
+builder.Services.AddSingleton<FormLimit>();
 builder.Services.AddScoped<IDriveTimes, PostcodeDriveTimes>();
+builder.Services.AddScoped<StoredPriceLists>();
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie();
 builder.Services.AddAuthorizationBuilder()
     .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
@@ -39,6 +40,7 @@ if (args.Contains("migrate"))
 app.UseNotFoundPage();
 app.UseAuthentication();
 app.UseAuthorization();
+app.Use(QuoteStepGate.RefuseUntilSafeAsync);
 app.UseAntiforgery();
 app.MapRazorComponents<App>();
 app.MapGet("/health", () => Results.Ok()).AllowAnonymous();

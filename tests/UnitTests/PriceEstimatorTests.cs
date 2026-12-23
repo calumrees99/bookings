@@ -188,6 +188,7 @@ public sealed class PriceEstimatorTests
             {
                 Code = "X1",
                 Description = "A made-up job",
+                UnitName = "things",
                 FirstUnit = new PriceRange(Money.FromPounds(100), Money.FromPounds(200)),
                 ExtraUnit = new PriceRange(Money.FromPounds(20), Money.FromPounds(50)),
                 FirstVisit = TimeSpan.FromMinutes(45),

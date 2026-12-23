@@ -1,0 +1,24 @@
+using System.Globalization;
+using Domain;
+
+namespace Web;
+
+/// <summary>How amounts and lengths of time read on a page.</summary>
+public static class Display
+{
+    /// <summary>Such as "£1,250", or "£60.50" when there are pence.</summary>
+    public static string Pounds(Money amount) =>
+        (amount.Pence / 100m).ToString(amount.Pence % 100 == 0 ? "£#,##0" : "£#,##0.00", CultureInfo.InvariantCulture);
+
+    /// <summary>Such as "1 hour 30 minutes".</summary>
+    public static string Duration(TimeSpan length)
+    {
+        int hours = (int)length.TotalHours;
+        string[] parts =
+        [
+            hours == 0 ? "" : $"{hours} {(hours == 1 ? "hour" : "hours")}",
+            length.Minutes == 0 ? "" : $"{length.Minutes} minutes",
+        ];
+        return string.Join(' ', parts.Where(part => part.Length > 0));
+    }
+}

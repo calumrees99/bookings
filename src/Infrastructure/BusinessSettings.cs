@@ -16,4 +16,7 @@ public sealed class BusinessSettings
     /// <summary>Where drives start, in standard form, such as "ZZ1 1AA".</summary>
     [MaxLength(8)]
     public required string BasePostcode { get; set; }
+
+    /// <summary>When true, estimates include VAT and say so.</summary>
+    public bool VatRegistered { get; set; }
 }

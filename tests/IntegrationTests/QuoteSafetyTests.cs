@@ -16,7 +16,7 @@ public sealed partial class QuoteSafetyTests(RunningApp app)
     private const string QuoteAddress = "/quote";
     private const string NextStep = "/quote?step=job";
     private const string PhoneLink = "<a href=\"tel:07700900000\">Call 07700 900000</a>";
-    private const string NotReady = "Online quotes are not ready yet.";
+    private const string JobQuestion = "What job do you need?";
 
     private static readonly string[] Advice =
     [
@@ -66,7 +66,7 @@ public sealed partial class QuoteSafetyTests(RunningApp app)
         {
             Assert.Contains("We need to know it is safe before we can go on.", main, StringComparison.Ordinal);
             Assert.Contains("None of these apply", main, StringComparison.Ordinal);
-            Assert.DoesNotContain(NotReady, main, StringComparison.Ordinal);
+            Assert.DoesNotContain(JobQuestion, main, StringComparison.Ordinal);
         }
     }
 
@@ -102,9 +102,9 @@ public sealed partial class QuoteSafetyTests(RunningApp app)
         AssertAdvice(await ReadMainAsync(answer));
     }
 
-    // I32.3
+    // I32.3, changed by issue 44: the next step now asks about the job instead of saying quotes are not ready.
     [Fact]
-    public async Task NoneApply_BeforeQuotesAreBuilt_SaysSoAndGivesThePhoneNumber()
+    public async Task NoneApply_LeadsToTheJobQuestions()
     {
         await using WebApplicationFactory<Program> factory = CreateFactory();
         using HttpClient client = factory.CreateClient();
@@ -114,8 +114,9 @@ public sealed partial class QuoteSafetyTests(RunningApp app)
         string main = await ReadMainAsync(answer);
 
         Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
-        Assert.Contains(NotReady, main, StringComparison.Ordinal);
-        Assert.Contains(PhoneLink, main, StringComparison.Ordinal);
+        Assert.Equal(NextStep, answer.RequestMessage!.RequestUri!.PathAndQuery);
+        Assert.Contains(JobQuestion, main, StringComparison.Ordinal);
+        Assert.DoesNotContain("Online quotes are not ready yet.", main, StringComparison.Ordinal);
     }
 
     // I32.4
@@ -181,7 +182,7 @@ public sealed partial class QuoteSafetyTests(RunningApp app)
 
         Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
         Assert.Equal(NextStep, answer.RequestMessage!.RequestUri!.PathAndQuery);
-        Assert.Contains(NotReady, await ReadMainAsync(answer), StringComparison.Ordinal);
+        Assert.Contains(JobQuestion, await ReadMainAsync(answer), StringComparison.Ordinal);
     }
 
     // I35.3
@@ -272,7 +273,7 @@ public sealed partial class QuoteSafetyTests(RunningApp app)
     {
         Assert.All(Advice, line => Assert.Contains(line, main, StringComparison.Ordinal));
         Assert.DoesNotContain("<form", main, StringComparison.Ordinal);
-        Assert.DoesNotContain(NotReady, main, StringComparison.Ordinal);
+        Assert.DoesNotContain(JobQuestion, main, StringComparison.Ordinal);
     }
 
     [GeneratedRegex("name=\"__RequestVerificationToken\" value=\"([^\"]+)\"")]

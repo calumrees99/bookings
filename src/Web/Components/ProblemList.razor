@@ -1,0 +1,17 @@
+@* What stopped a form, read out as soon as the page shows it. *@
+@if (Problems.Count > 0)
+{
+    <div id="problem" role="alert">
+        <ul>
+            @foreach (string problem in Problems)
+            {
+                <li><strong>@problem</strong></li>
+            }
+        </ul>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<string> Problems { get; set; }
+}

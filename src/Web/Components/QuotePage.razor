@@ -2,7 +2,7 @@
 @attribute [Microsoft.AspNetCore.Authorization.AllowAnonymous]
 @using Domain
 @inject NavigationManager Navigation
-@inject SafetyFormLimit FormLimit
+@inject FormLimit FormLimit
 <SiteTitle Page="Get a quote" />
 @if (_safety == SafetyResult.Danger)
 {
@@ -10,11 +10,8 @@
 }
 else if (_safety == SafetyResult.Clear && Step == JobStep)
 {
-    @* Every later step goes here, so that none of them can be shown or sent before the safety questions are passed. *@
-    <h1>Get a quote</h1>
-    <p>Online quotes are not ready yet. Please call us for a price.</p>
-    <p><PhoneLink Number="@Settings.Phone" /></p>
-    <p><a href="/">Home</a></p>
+    @* Every later step goes here, so that none of them can be shown before the safety questions are passed. QuoteStepGate refuses their forms. *@
+    <JobStep Job="@Job" />
 }
 else
 {
@@ -54,6 +51,9 @@ else
     [SupplyParameterFromQuery]
     public string? Step { get; set; }
 
+    [SupplyParameterFromQuery]
+    public string? Job { get; set; }
+
     [SupplyParameterFromForm(FormName = "safety")]
     public string[]? Signs { get; set; }
 
@@ -81,7 +81,7 @@ else
             return;
         }
 
-        if (answer != SafetyResult.Danger && !FormLimit.Allows(HttpContext))
+        if (answer != SafetyResult.Danger && !FormLimit.Allows(HttpContext, FormLimit.Safety))
         {
             HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
             _problem = $"This form has been sent too many times. Wait a minute and try again, or call {Settings.Phone}.";
