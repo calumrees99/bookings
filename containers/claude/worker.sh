@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Builds approved issues, oldest first and one at a time, by running Claude on each.
 # Leaves alone an issue that is assigned, or that has a pull request from another branch.
+# Workers on one computer share LOCKS and NOTES. A worker builds an issue only while it holds the issue's lock,
+# which the kernel releases if the worker stops. The WORKER label on the issue is only for people to read.
 # Waits on an issue whose specification has a line starting "**Build after** #41, #42." until each is closed as completed.
 # Trusts an issue on the same terms as the Spec approved check, and gives Claude only the approved specification.
 # Usage: worker, or "worker once" to look a single time.
@@ -8,8 +10,12 @@
 set -euo pipefail
 
 owner="${REPOSITORY%/*}"
-notes="${NOTES:-/workspace/attempts}" # One file for each approval, which outlives a restart: attempts so far, or "stopped".
+worker="${WORKER:-worker-1}"
+notes="${NOTES:-/var/lib/worker/attempts}" # One file for each approval, which outlives a restart: attempts so far, or "stopped".
+locks="${LOCKS:-/var/lib/worker/locks}"     # One file for each issue. flock lets only one worker hold it.
 limit=3
+held=''    # The issue whose lock this worker holds,
+lock_fd='' # and the file descriptor that holds it.
 declare -A said
 
 say() { # say <issue> <message>, unless it was the last thing said about that issue
@@ -56,6 +62,31 @@ give_up() { # give_up <issue> <note> <reason>
 To let it try again, remove the \`spec-approved\` label and add it back." || return 0
   echo stopped >"$2"
   say "$1" "stopped. The reason is in a comment on the issue."
+}
+
+unlabel() { # unlabel <issue>
+  gh api --silent --method DELETE "repos/$REPOSITORY/issues/$1/labels/$worker" 2>/dev/null || true
+}
+
+release() { # Lets go of the issue this worker holds, if any.
+  if [[ -z "$held" ]]; then return; fi
+  unlabel "$held"
+  exec {lock_fd}>&-
+  held=''
+}
+
+# Succeeds if this worker holds the issue's lock, and fails if another worker does.
+claim() { # claim <issue>
+  if [[ "$held" == "$1" ]]; then return; fi
+  release
+  exec {lock_fd}>>"$locks/$1"
+  if ! flock --nonblock "$lock_fd"; then
+    exec {lock_fd}>&-
+    say "$1" "left alone, because another worker has it."
+    return 1
+  fi
+  held=$1
+  gh api --silent "repos/$REPOSITORY/issues/$1/labels" -f "labels[]=$worker" || true
 }
 
 on_claude_plan() {
@@ -138,8 +169,7 @@ consider() { # consider <issue>
   local issue=$1 branch="claude/issue-$1" id approved_at note attempts found checks specification earlier problem=''
   read -r id approved_at < <(latest_approval "$issue") || return 0
   note="$notes/$issue-$id"
-  attempts="$(cat "$note" 2>/dev/null || echo 0)"
-  if [[ "$attempts" == stopped ]]; then return 1; fi
+  if [[ "$(cat "$note" 2>/dev/null)" == stopped ]]; then return 1; fi
 
   found="$(find_pull_request "$issue" "$branch" "$approved_at")" || return 0
   case "$found" in
@@ -151,6 +181,7 @@ consider() { # consider <issue>
         passed) return 1 ;;
         failed*) problem="These checks on the pull request failed: ${checks#failed }" ;;
         *)
+          claim "$issue" || return 1
           say "$issue" 'waiting for the checks on its pull request'
           return 0
           ;;
@@ -166,23 +197,38 @@ consider() { # consider <issue>
     say "$issue" "waiting for issue #$earlier to be closed as completed."
     return 1
   fi
+  claim "$issue" || return 1
+  # Read while holding the lock, because every worker counts in the same file.
+  attempts="$(cat "$note" 2>/dev/null || echo 0)"
+  if [[ "$attempts" == stopped ]]; then return 1; fi
   if [[ "$attempts" -ge "$limit" ]]; then
     give_up "$issue" "$note" "It made $limit attempts. ${problem:-None of them opened a pull request.}"
     return 1
   fi
-  build "$issue" "$branch" "$note" "$attempts" "$problem" "$specification"
+  build "$issue" "$branch" "$note" "$attempts" "$problem" "$specification" || return 1
+  [[ "$(cat "$note" 2>/dev/null)" != stopped ]] # Moves on at once from an issue it gave up.
 }
 
+# The labels decide nothing here. This worker only takes its own label off an issue it has moved on from.
 look() {
-  local issues issue
+  local issues line issue mine
   issues="$(gh api "repos/$REPOSITORY/issues?labels=spec-approved&state=open&sort=created&direction=asc&per_page=100" |
-    jq -r '.[] | select((has("pull_request") | not) and .assignees == []) | .number')" || return 0
-  for issue in $issues; do
-    if consider "$issue"; then return 0; fi
-  done
+    jq -r --arg worker "$worker" '.[] | select((has("pull_request") | not) and .assignees == [])
+      | "\(.number) \(any(.labels[]?; .name == $worker))"')" || return 0
+  while read -r line; do
+    read -r issue mine <<<"$line"
+    if [[ -z "$issue" ]]; then continue; fi
+    if consider "$issue" </dev/null; then return 0; fi
+    if [[ "$held" == "$issue" ]]; then
+      release
+    elif [[ "$mine" == true ]]; then
+      unlabel "$issue"
+    fi
+  done <<<"$issues"
+  release
 }
 
-mkdir -p "$notes"
+mkdir -p "$notes" "$locks"
 if [[ "${1:-}" == once ]]; then
   look
   exit

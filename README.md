@@ -68,4 +68,12 @@ It builds one issue at a time, oldest first. To keep an issue for yourself, assi
 - See what it is doing: `docker compose --file containers/claude/compose.yaml logs --follow worker`
 - Stop it: `docker compose --file containers/claude/compose.yaml stop worker`
 
+To build two issues at once, start the second worker by name. Like the first, it runs whenever Docker Desktop does until you stop it with `stop worker-2`.
+
+```powershell
+docker compose --file containers/claude/compose.yaml up --build --detach worker-2
+```
+
+The two workers never take the same issue, and three attempts means three in total. An issue being built carries the label `worker-1` or `worker-2`. The label is only there for you to read, so removing or adding it changes nothing.
+
 The container has its own copy of the repository. Changes reach you only through pull requests. Pull requests are kept up to date and set to merge while Docker Desktop is running.
