@@ -12,6 +12,7 @@ A website, booking system and CRM for a tradesman. C# on .NET 10 with Blazor, En
 - Fix formatting: `dotnet format` and `terraform fmt -recursive infra`
 - Build: `dotnet build`
 - Run one test project: `dotnet test --project tests/UnitTests`
+- Test a built image end to end: `scripts/test-image.sh <image>`. It needs Docker and Chrome, and never builds.
 - After changing a package version: `dotnet restore --force-evaluate`, then commit the lock files.
 
 ## Layout
@@ -19,7 +20,7 @@ A website, booking system and CRM for a tradesman. C# on .NET 10 with Blazor, En
 - `src/Domain`: business rules. No packages and no references to other projects.
 - `src/Infrastructure`: database, email and other outside services. May use `Domain`.
 - `src/Web`: pages, endpoints and startup. May use both.
-- `tests/UnitTests`: `Domain` only. `tests/IntegrationTests`: `Web` and `Infrastructure` with real SQL Server. `tests/EndToEndTests`: Playwright. `tests/ArchitectureTests`: rules about the repository itself.
+- `tests/UnitTests`: `Domain` only. `tests/IntegrationTests`: `Web` and `Infrastructure` with real SQL Server. `tests/EndToEndTests`: Playwright, given only the address of a running image. `tests/ArchitectureTests`: rules about the repository itself.
 - `infra`: Terraform.
 - `containers/claude`: the container you run in, with your own GitHub identity, and the worker that builds approved issues.
 
@@ -40,6 +41,7 @@ A website, booking system and CRM for a tradesman. C# on .NET 10 with Blazor, En
 
 - Every acceptance criterion has a test that names its ID.
 - For a bug, write the failing test first.
+- Add an end-to-end test only for a whole journey a customer takes. Everything smaller goes in the faster integration tests.
 - Cover 90% of branches in `Domain` and 80% of lines in `Web` and `Infrastructure`.
 - Use SQL Server in a container. Never use an in-memory database.
 - No skipped tests and no fixed waits.
