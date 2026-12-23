@@ -33,6 +33,7 @@ if (args.Contains("migrate"))
     return;
 }
 
+app.UseNotFoundPage();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();

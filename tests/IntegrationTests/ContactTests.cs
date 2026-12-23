@@ -48,9 +48,9 @@ public sealed class ContactTests(RunningApp app)
         }
     }
 
-    // The last address is not a case study, so it shows the "Page not found" page.
+    // The last two addresses match no page and no case study, so they show the "Page not found" page.
     private static readonly string[] PublicPages =
-        ["/", "/case-studies", "/case-studies/home-office-sockets", "/quote", "/case-studies/never-used"];
+        ["/", "/case-studies", "/case-studies/home-office-sockets", "/quote", "/case-studies/never-used", "/no-such-page"];
 
     private WebApplicationFactory<Program> CreateFactory() =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(
