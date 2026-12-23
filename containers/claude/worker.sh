@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds approved issues, oldest first and one at a time, by running Claude on each.
 # Leaves alone an issue that is assigned, or that has a pull request from another branch.
+# Waits on an issue whose specification has a line starting "**Build after** #41, #42." until each is closed as completed.
 # Trusts an issue on the same terms as the Spec approved check, and gives Claude only the approved specification.
 # Usage: worker, or "worker once" to look a single time.
 # shellcheck disable=SC2016 # GraphQL fills in the variables in these queries, not the shell.
@@ -70,6 +71,19 @@ prepare_branch() { # prepare_branch <branch> <attempts so far>
   git clean --quiet --force -d
 }
 
+# Prints the first issue that the specification says to build after and that is not closed as completed.
+waiting_for() { # waiting_for <specification>
+  local line number
+  line="$(grep -m 1 '^\*\*Build after\*\*' <<<"$1")" || return 0
+  line="${line%%.*}"
+  for number in $(grep -oE '[0-9]+' <<<"$line"); do
+    if [[ "$(gh api "repos/$REPOSITORY/issues/$number" | jq -r '"\(.state) \(.state_reason)"')" != "closed completed" ]]; then
+      echo "$number"
+      return
+    fi
+  done
+}
+
 write_prompt() { # write_prompt <issue> <branch> <specification> <problem>
   cat <<PROMPT
 Build issue #$1 of this repository. Follow CLAUDE.md. Nobody is watching, so nobody can answer a question.
@@ -88,14 +102,12 @@ $3
 PROMPT
 }
 
-build() { # build <issue> <branch> <note> <attempts so far> <problem>
-  local specification refusal outcome
+build() { # build <issue> <branch> <note> <attempts so far> <problem> <specification>
+  local refusal outcome
   if ! on_claude_plan; then
     say "$1" "waiting, because Claude is not signed in with a Claude plan. Start the claude service and sign in."
     return 0
   fi
-  # Read before the check, so an edit in between is refused.
-  specification="$(gh api "repos/$REPOSITORY/issues/$1" --jq .body)" || return 0
   git fetch --quiet --prune origin || return 0
   if ! refusal="$(git show origin/main:scripts/check-spec.sh |
     PR_BODY="Closes #$1" APPROVER="$owner" GH_REPO="$REPOSITORY" bash 2>&1)"; then
@@ -106,7 +118,7 @@ build() { # build <issue> <branch> <note> <attempts so far> <problem>
 
   echo $(($4 + 1)) >"$3" # Before Claude starts, so that a restart counts too.
   echo "Issue $1: attempt $(($4 + 1)) of $limit"
-  outcome="$(write_prompt "$1" "$2" "$specification" "$5" |
+  outcome="$(write_prompt "$1" "$2" "$6" "$5" |
     claude --print --output-format json --permission-mode auto --permission-prompts none --max-turns 300 \
       --disallowedTools 'Bash(gh issue *)' WebFetch WebSearch)" || true
   if ! jq -e 'type == "object"' <<<"$outcome" >/dev/null 2>&1; then outcome='{}'; fi
@@ -123,7 +135,7 @@ build() { # build <issue> <branch> <note> <attempts so far> <problem>
 
 # Succeeds if this issue has the worker's attention, and fails if the worker can move on to the next.
 consider() { # consider <issue>
-  local issue=$1 branch="claude/issue-$1" id approved_at note attempts found checks problem=''
+  local issue=$1 branch="claude/issue-$1" id approved_at note attempts found checks specification earlier problem=''
   read -r id approved_at < <(latest_approval "$issue") || return 0
   note="$notes/$issue-$id"
   attempts="$(cat "$note" 2>/dev/null || echo 0)"
@@ -147,11 +159,18 @@ consider() { # consider <issue>
     *) return 1 ;;
   esac
 
+  # Read before the check in build, so an edit in between is refused.
+  specification="$(gh api "repos/$REPOSITORY/issues/$issue" --jq .body)" || return 0
+  earlier="$(waiting_for "$specification")"
+  if [[ -n "$earlier" ]]; then
+    say "$issue" "waiting for issue #$earlier to be closed as completed."
+    return 1
+  fi
   if [[ "$attempts" -ge "$limit" ]]; then
     give_up "$issue" "$note" "It made $limit attempts. ${problem:-None of them opened a pull request.}"
     return 1
   fi
-  build "$issue" "$branch" "$note" "$attempts" "$problem"
+  build "$issue" "$branch" "$note" "$attempts" "$problem" "$specification"
 }
 
 look() {
