@@ -48,20 +48,6 @@ public sealed class ContactTests(RunningApp app)
         }
     }
 
-    // I26.2
-    [Fact]
-    public async Task QuotePage_BeforeQuotesAreBuilt_SaysSoAndGivesThePhoneNumber()
-    {
-        await using WebApplicationFactory<Program> factory = CreateFactory();
-        using HttpClient client = factory.CreateClient();
-
-        string page = await GetAsync(client, "/quote");
-        string main = page[page.IndexOf("<main>", StringComparison.Ordinal)..];
-
-        Assert.Contains("Online quotes are not ready yet.", main, StringComparison.Ordinal);
-        Assert.Contains(PhoneLink, main, StringComparison.Ordinal);
-    }
-
     // The last address is not a case study, so it shows the "Page not found" page.
     private static readonly string[] PublicPages =
         ["/", "/case-studies", "/case-studies/home-office-sockets", "/quote", "/case-studies/never-used"];

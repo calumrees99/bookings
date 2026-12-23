@@ -1,11 +1,98 @@
 @page "/quote"
 @attribute [Microsoft.AspNetCore.Authorization.AllowAnonymous]
-<h1>Get a quote</h1>
-<p>Online quotes are not ready yet. Please call us for a price.</p>
-<p><PhoneLink Number="@Settings.Phone" /></p>
-<p><a href="/">Home</a></p>
+@using Domain
+@inject NavigationManager Navigation
+@inject SafetyFormLimit FormLimit
+@if (_safety == SafetyResult.Danger)
+{
+    <SafetyAdvice />
+}
+else if (_safety == SafetyResult.Clear && Step == JobStep)
+{
+    @* Every later step goes here, so that none of them can be shown or sent before the safety questions are passed. *@
+    <h1>Get a quote</h1>
+    <p>Online quotes are not ready yet. Please call us for a price.</p>
+    <p><PhoneLink Number="@Settings.Phone" /></p>
+    <p><a href="/">Home</a></p>
+}
+else
+{
+    <h1>Is it safe?</h1>
+    <p>If there is a fire or someone is hurt, <a href="tel:999">call 999</a> now.</p>
+    @if (_problem is not null)
+    {
+        <p id="problem" role="alert"><strong>@_problem</strong></p>
+    }
+    <form method="post" action="/quote" @formname="safety" @onsubmit="Continue">
+        <AntiforgeryToken />
+        <fieldset aria-describedby="@(_problem is null ? null : "problem")">
+            <legend>Do any of these apply? Tick all that do.</legend>
+            @foreach (string sign in SafetyCheck.DangerSigns)
+            {
+                <p><label><input type="checkbox" name="Signs" value="@sign"> @sign</label></p>
+            }
+            <p><label><input type="checkbox" name="NoneApply" value="true"> None of these apply</label></p>
+        </fieldset>
+        <p><button type="submit">Continue</button></p>
+    </form>
+}
 
 @code {
+    private const string JobStep = "job";
+    private const string Unanswered = "Tick each danger sign that applies, or tick \"None of these apply\". We need to know it is safe before we can go on.";
+
+    private SafetyResult _safety;
+    private string? _problem;
+
+    [CascadingParameter]
+    public required HttpContext HttpContext { get; set; }
+
     [CascadingParameter]
     public required Infrastructure.BusinessSettings Settings { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Step { get; set; }
+
+    [SupplyParameterFromForm(FormName = "safety")]
+    public string[]? Signs { get; set; }
+
+    [SupplyParameterFromForm(FormName = "safety")]
+    public bool NoneApply { get; set; }
+
+    protected override void OnInitialized()
+    {
+        // Blazor handles a form only if the page shows it, so the questions must appear while they are being answered.
+        bool isAnswering = Step is null && HttpMethods.IsPost(HttpContext.Request.Method);
+        _safety = isAnswering ? SafetyResult.Unanswered : SafetyAnswer.Read(HttpContext.Request);
+        if (Step is not null && _safety != SafetyResult.Clear)
+        {
+            HttpContext.Response.StatusCode = StatusCodes.Status403Forbidden;
+            _problem = Unanswered;
+        }
+    }
+
+    private void Continue()
+    {
+        SafetyResult answer = SafetyCheck.Assess(Signs ?? [], NoneApply);
+        if (answer != SafetyResult.Danger && SafetyAnswer.Read(HttpContext.Request) == SafetyResult.Danger)
+        {
+            _safety = SafetyResult.Danger;
+            return;
+        }
+
+        if (answer != SafetyResult.Danger && !FormLimit.Allows(HttpContext))
+        {
+            HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+            _problem = $"This form has been sent too many times. Wait a minute and try again, or call {Settings.Phone}.";
+            return;
+        }
+
+        SafetyAnswer.Save(HttpContext, answer);
+        _safety = answer;
+        _problem = Unanswered;
+        if (answer == SafetyResult.Clear)
+        {
+            Navigation.NavigateTo($"/quote?step={JobStep}");
+        }
+    }
 }
