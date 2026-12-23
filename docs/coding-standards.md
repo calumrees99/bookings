@@ -157,7 +157,7 @@ These rules block a merge once an admin has run `scripts/Enable-SpecApprovedChec
 ### Who opens and approves
 
 - **Claude opens.** Claude works in the container in `containers/claude`, as its own private GitHub App. A second container holds the app's private key and gives Claude only a token that lasts an hour.
-- **Calum approves.** `.github/CODEOWNERS` makes Calum the owner of every file, and the ruleset requires an owner's approval. An approval from Claude or any other app does not count. A new push cancels an earlier approval.
+- **Calum approves.** `.github/CODEOWNERS` makes Calum the owner of every file, and the ruleset requires an owner's approval. An approval from Claude or any other app does not count. A new push cancels an earlier approval. GitHub's extra approval for unattributed changes is off, because Calum is the only person who can approve and could not give a second one.
 - **Calum's own pull requests cannot be merged.** GitHub does not let an author approve their own work. This includes pull requests that a Claude project thread opens under Calum's account. Ask Claude in the container to open the pull request instead, from the same branch.
 - **Workflow changes need both.** Claude opens the pull request, Calum pushes the change to `.github/workflows` to its branch, then approves it.
 
