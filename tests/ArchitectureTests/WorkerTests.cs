@@ -24,13 +24,17 @@ public sealed class WorkerTests : IDisposable
           fi
         }
         case "$*" in
+          *"-X PATCH"*)
+            if [[ -f "$REPLIES/refuse-status" ]]; then echo 'HTTP 403: Resource not accessible' >&2; exit 1; fi
+            [[ "$*" =~ issues/([0-9]+).*status=(.*) ]] && echo "status ${BASH_REMATCH[1]} ${BASH_REMATCH[2]}" >>"$REPLIES/timeline.txt"
+            ;;
           */labels*) echo "$*" >>"$REPLIES/labels.txt" ;;
           *lastEditedAt*) cat "$REPLIES/edited.json" ;;
           *graphql*) [[ "$*" =~ number=([0-9]+) ]] && cat "$REPLIES/pulls-${BASH_REMATCH[1]}.json" ;;
           *labels=*) cat "$REPLIES/issues.json" ;;
           */events*) cat "$REPLIES/events.json" ;;
           */check-runs*) cat "$REPLIES/checks.json" ;;
-          */comments*) echo "$*" >>"$REPLIES/comments.txt" ;;
+          */comments*) echo "$*" >>"$REPLIES/comments.txt" && echo comment >>"$REPLIES/timeline.txt" ;;
           *pulls\?*) cat "$REPLIES/open.txt" ;;
           *--jq*) issue "$*" | jq -r .body ;;
           *) issue "$*" ;;
@@ -43,6 +47,7 @@ public sealed class WorkerTests : IDisposable
         prompt="$(cat)"
         echo "$prompt" >>"$REPLIES/prompts.txt"
         echo run >>"$REPLIES/runs.txt"
+        echo claude >>"$REPLIES/timeline.txt"
         # With HOLD set, say which issue this is and stay running, as Claude does while it works.
         if [[ -n "${HOLD:-}" ]]; then
           echo "started: ${prompt%%$'\n'*}" >&2
@@ -314,6 +319,97 @@ public sealed class WorkerTests : IDisposable
         Assert.Equal(1, Runs);
     }
 
+    // I80.1
+    [Fact]
+    public async Task StartedIssue_IsInProgress_BeforeClaudeStarts()
+    {
+        await LookAsync();
+
+        Assert.Equal(["status 12 In progress", "claude"], Timeline);
+    }
+
+    // I80.2
+    [Theory]
+    [InlineData("assigned")]
+    [InlineData("waiting")]
+    [InlineData("checks running")]
+    [InlineData("not signed in")]
+    public async Task IssueNotStarted_KeepsItsStatus(string reason)
+    {
+        switch (reason)
+        {
+            case "assigned":
+                WriteIssues("""{"number":12,"assignees":[{"login":"owner"}]}""");
+                break;
+            case "waiting":
+                WriteSpecification("owner", 1, null, BuildAfter);
+                WriteIssue(41, "open", null);
+                break;
+            case "checks running":
+                WritePullRequests(12, "[]", OwnPullRequest);
+                WriteChecks("in_progress", null);
+                break;
+            default:
+                Write("auth.json", """{"loggedIn":false,"authMethod":"none"}""");
+                break;
+        }
+
+        await LookAsync();
+
+        Assert.Empty(Timeline);
+    }
+
+    // I80.3
+    [Fact]
+    public async Task RefusedStatus_IsLogged_AndTheBuildCarriesOn()
+    {
+        Write("refuse-status", "");
+
+        string output = await LookAsync();
+
+        Assert.Contains("Issue 12: GitHub refused to set its status to \"In progress\". HTTP 403", output, StringComparison.Ordinal);
+        Assert.Equal(1, Runs);
+    }
+
+    // I80.4
+    [Theory]
+    [InlineData("MERGEABLE", "failure")]
+    [InlineData("CONFLICTING", "success")]
+    public async Task IssueWithAPullRequest_StaysInReview(string mergeable, string conclusion)
+    {
+        WritePullRequests(12, "[]", OwnPullRequest.Replace("MERGEABLE", mergeable, StringComparison.Ordinal));
+        WriteChecks("completed", conclusion);
+
+        await LookAsync();
+
+        Assert.Equal(["claude"], Timeline);
+    }
+
+    // I80.5
+    [Fact]
+    public async Task GivingUp_MovesTheIssueToBacklog()
+    {
+        Write("open.txt", "0");
+
+        await LookAsync();
+
+        Assert.Equal(["status 12 In progress", "claude", "comment", "status 12 Backlog"], Timeline);
+    }
+
+    // I80.5
+    [Fact]
+    public async Task GivingUpAfterThreeAttempts_MovesTheIssueToBacklog()
+    {
+        WritePullRequests(12, "[]", OwnPullRequest);
+        WriteChecks("completed", "failure");
+        for (int look = 0; look < 4; look++)
+        {
+            await LookAsync();
+        }
+
+        Assert.Equal(["claude", "claude", "claude", "comment", "status 12 Backlog"], Timeline);
+    }
+
     // I60.1
     [Fact(Timeout = 60_000)]
     public async Task TwoWorkersAtOnce_StartClaudeOnce()
@@ -468,6 +564,8 @@ public sealed class WorkerTests : IDisposable
     private int Runs => Read("runs.txt").Count(character => character == '\n');
 
     private int Comments => Read("comments.txt").Split("The worker stopped").Length - 1;
+
+    private string[] Timeline => Read("timeline.txt").Split('\n', StringSplitOptions.RemoveEmptyEntries);
 
     private string[] Notes => Directory.GetFiles(Path.Combine(_replies.FullName, "notes"));
 
