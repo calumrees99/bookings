@@ -13,6 +13,10 @@ else if (_safety == SafetyResult.Clear && Step == JobStep)
     @* Every later step goes here, so that none of them can be shown before the safety questions are passed. QuoteStepGate refuses their forms. *@
     <JobStep Job="@Job" />
 }
+else if (_safety == SafetyResult.Clear && Step == PriceStep)
+{
+    <PriceStep />
+}
 else
 {
     <h1>Is it safe?</h1>
@@ -36,7 +40,11 @@ else
 }
 
 @code {
+    /// <summary>Where the customer goes after the job questions, to see the saved estimate.</summary>
+    public const string PriceAddress = $"/quote?step={PriceStep}";
+
     private const string JobStep = "job";
+    private const string PriceStep = "price";
     private const string Unanswered = "Tick each danger sign that applies, or tick \"None of these apply\". We need to know it is safe before we can go on.";
 
     private SafetyResult _safety;

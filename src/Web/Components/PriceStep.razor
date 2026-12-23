@@ -1,0 +1,53 @@
+@using Domain
+@using Infrastructure
+@inject QuoteEstimates Estimates
+@inject NavigationManager Navigation
+@* The saved estimate, which can be reloaded until it is out of date. QuotePage shows this only after the safety questions are passed. *@
+@if (_lookup.Estimate is { } estimate)
+{
+    <h1>Your estimate</h1>
+    <dl>
+        <dt>Job</dt>
+        <dd>@estimate.JobDescription</dd>
+        @if (estimate.UnitName is not null)
+        {
+            <dt>How many</dt>
+            <dd>@estimate.Units @estimate.UnitName</dd>
+        }
+        <dt>Price</dt>
+        <dd>@Display.Pounds(estimate.Low) to @Display.Pounds(estimate.High)@(estimate.VatIncluded ? ", including VAT" : "")</dd>
+        <dt>Visit</dt>
+        <dd>About @Display.Duration(estimate.Visit)</dd>
+    </dl>
+    <p><strong>Estimate. We agree the final price with you before work starts.</strong></p>
+    <h2>Choosing a time</h2>
+    <p>Choosing a time online is not ready yet. Please call us to book a visit.</p>
+    <p><PhoneLink Number="@Settings.Phone" /></p>
+}
+else if (_lookup.State == EstimateState.OutOfDate)
+{
+    <h1>Your estimate is out of date</h1>
+    <p>An estimate can be used for @EstimateExpiry.Lifetime.TotalHours hours. Prices may have changed since.</p>
+    <p><a href="@JobQuestions">Answer the questions about the job again</a> to get a new estimate.</p>
+}
+
+@code {
+    private const string JobQuestions = "/quote?step=job";
+
+    private EstimateLookup _lookup = EstimateLookup.None;
+
+    [CascadingParameter]
+    public required HttpContext HttpContext { get; set; }
+
+    [CascadingParameter]
+    public required BusinessSettings Settings { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _lookup = await Estimates.FindAsync(HttpContext, HttpContext.RequestAborted);
+        if (_lookup.State == EstimateState.None)
+        {
+            Navigation.NavigateTo(JobQuestions);
+        }
+    }
+}

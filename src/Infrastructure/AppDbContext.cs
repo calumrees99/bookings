@@ -14,6 +14,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
     public DbSet<Enquiry> Enquiries => Set<Enquiry>();
 
+    public DbSet<StoredEstimate> Estimates => Set<StoredEstimate>();
+
     public DbSet<PostcodeLocation> Postcodes => Set<PostcodeLocation>();
 
     public DbSet<StoredPriceList> PriceLists => Set<StoredPriceList>();
@@ -34,7 +36,29 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         modelBuilder.Entity<StoredPricedJob>().HasData(StoredPricedJob.From(1, PriceList.Starting));
         modelBuilder.Entity<Enquiry>().Property(enquiry => enquiry.State).HasConversion<string>().HasMaxLength(20);
         modelBuilder.Entity<Enquiry>().Property(enquiry => enquiry.PropertyAge).HasConversion<string>().HasMaxLength(20);
+        modelBuilder.Entity<StoredEstimate>().Property(estimate => estimate.PropertyAge).HasConversion<string>().HasMaxLength(20);
         modelBuilder.Entity<CaseStudyPhoto>().ToTable(
             table => table.HasCheckConstraint("CK_CaseStudyPhotos_Description", "TRIM([Description]) <> ''"));
+    }
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        RefuseEstimateChanges();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        RefuseEstimateChanges();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    /// <summary>A customer must always see the estimate they were shown, so a saved one is never changed.</summary>
+    private void RefuseEstimateChanges()
+    {
+        if (ChangeTracker.Entries<StoredEstimate>().Any(entry => entry.State == EntityState.Modified))
+        {
+            throw new InvalidOperationException("A saved estimate is never changed. Make a new one instead.");
+        }
     }
 }

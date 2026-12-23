@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Infrastructure.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261223183642_AddEnquiryQuoteAnswers")]
+    [Migration("20261223184634_AddEnquiryQuoteAnswers")]
     partial class AddEnquiryQuoteAnswers
     {
         /// <inheritdoc />
@@ -223,6 +223,68 @@ namespace Infrastructure.Migrations
                     b.HasKey("Postcode");
 
                     b.ToTable("Postcodes");
+                });
+
+            modelBuilder.Entity("Infrastructure.StoredEstimate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("CeilingOver3Metres")
+                        .HasColumnType("bit");
+
+                    b.Property<long>("HighPence")
+                        .HasColumnType("bigint");
+
+                    b.Property<bool>("InBathOrShowerRoom")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("JobCode")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("JobDescription")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<long>("LowPence")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("MadeAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Postcode")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("nvarchar(8)");
+
+                    b.Property<int>("PriceListVersion")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PropertyAge")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("UnitName")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<int>("Units")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("VatIncluded")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("VisitMinutes")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Estimates");
                 });
 
             modelBuilder.Entity("Infrastructure.StoredPriceList", b =>
