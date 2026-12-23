@@ -6,6 +6,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 {
     public DbSet<BusinessSettings> BusinessSettings => Set<BusinessSettings>();
 
+    public DbSet<CaseStudy> CaseStudies => Set<CaseStudy>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
