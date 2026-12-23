@@ -18,7 +18,19 @@ public sealed class EndpointTests(WebApplicationFactory<Program> factory) : ICla
         "/case-studies/{slug}/photos/{position:int}",
         "/quote",
         "/not-found",
+        "/enquiry",
+        "/privacy",
+        "/booking-terms",
     ];
+
+    // I40.1
+    [Fact]
+    public void ApprovedList_AddsTheQuoteJourneyPages_AndNothingElse()
+    {
+        string[] before = ["/", "/health", "/case-studies", "/case-studies/{slug}", "/case-studies/{slug}/photos/{position:int}", "/quote", "/not-found"];
+
+        Assert.Equal(before.Concat(["/enquiry", "/privacy", "/booking-terms"]), PublicRoutes);
+    }
 
     [Fact]
     public void PublicEndpoints_AreOnTheApprovedList()
