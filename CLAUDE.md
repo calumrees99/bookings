@@ -75,6 +75,12 @@ A website, booking system and CRM for a tradesman. C# on .NET 10 with Blazor, En
 - Sign in to Azure with OpenID Connect. No `pull_request_target`.
 - Never upload Terraform plans or state.
 
+## Specifications
+
+- Start only from an open issue with the `spec-approved` label. Never add that label, and do not edit the issue after it is approved.
+- Write criteria as `| S3.8 | Given ..., when ..., then ... | High |` under `### Acceptance criteria`. Copy the number from the product specification, or use `I12.1` for issue 12 if the work is not in it.
+- The last column is Critical, High, Medium or Low.
+
 ## Pull requests
 
 - One change per pull request, aiming for 400 changed lines or fewer.

@@ -1,0 +1,45 @@
+name: Piece of work
+description: Describe an idea, a fault or a change to the factory. It becomes the specification.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Describe what you want. Claude can then write the acceptance criteria.
+        Work can merge only after Calum has read this issue and added the `spec-approved` label.
+        Editing the issue afterwards cancels the approval.
+
+        This repository is public. Do not include real customer data or secrets.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind of work
+      options:
+        - Feature
+        - Fault
+        - Factory or housekeeping
+    validations:
+      required: true
+  - type: textarea
+    id: need
+    attributes:
+      label: What is needed, and why
+      description: Say who it is for and what they cannot do today. For a fault, say what happens and what should happen.
+    validations:
+      required: true
+  - type: textarea
+    id: criteria
+    attributes:
+      label: Acceptance criteria
+      description: >-
+        Leave the empty table for Claude to fill in, or add rows such as
+        "| S3.8 | Given a quote older than 24 hours, when the customer tries to book, then they are asked to recalculate | High |".
+        Use the number from the product specification. Work that is not in it uses I, this issue's number and a count, such as I12.1.
+        The last column is Critical, High, Medium or Low.
+      value: |
+        | No. | Given, when, then | If it fails |
+        | --- | --- | --- |
+  - type: textarea
+    id: exclusions
+    attributes:
+      label: Not included
+      description: Anything a reader might expect that this work leaves out.
