@@ -1,0 +1,22 @@
+@page "/booking-terms"
+@attribute [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+@* A draft based on guesses G9 and G10. A legal professional must check this text before real customers use the site. *@
+<SiteTitle Page="Booking terms" />
+<h1>Booking terms</h1>
+
+<h2>Prices</h2>
+<p>A price shown online is an estimate. We agree the final price with you before any work starts.</p>
+
+<h2>Requests and bookings</h2>
+<p>A request is not a booking until the electrician accepts it. The electrician has 24 hours to accept it.</p>
+
+<h2>Cancelling</h2>
+<p>You can cancel at any time before the visit starts. We never charge a cancellation fee.</p>
+<p>You normally have 14 days to cancel after the electrician accepts your request. If you want the visit sooner, you must ask us to start the work within those 14 days.</p>
+<p>To cancel after work has begun, phone us.</p>
+<p><PhoneLink Number="@Settings.Phone" /></p>
+
+@code {
+    [CascadingParameter]
+    public required Infrastructure.BusinessSettings Settings { get; set; }
+}

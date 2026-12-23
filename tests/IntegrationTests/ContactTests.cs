@@ -10,7 +10,7 @@ public sealed class ContactTests(RunningApp app)
     private const string Phone = "07700 900000";
     private const string PhoneLink = "<a href=\"tel:07700900000\">Call 07700 900000</a>";
 
-    // S1.4: measured in Chrome, which must be installed, on the size of a small phone. The pages come from the built image.
+    // S1.4 and I43.3: measured in Chrome, which must be installed, on the size of a small phone. The pages come from the built image.
     [Fact]
     public async Task PublicPages_OnASmallPhone_ShowQuoteLinkAndPhoneWithoutScrolling()
     {
@@ -29,12 +29,15 @@ public sealed class ContactTests(RunningApp app)
             await AssertOnScreenAsync(header.GetByRole(AriaRole.Link, new LocatorGetByRoleOptions { Name = "Get a quote" }), address);
             await AssertOnScreenAsync(header.GetByRole(AriaRole.Link, new LocatorGetByRoleOptions { Name = Phone }), address);
             Assert.Equal(375, await page.EvaluateAsync<int>("document.documentElement.scrollWidth"));
+            ILocator footer = page.Locator("footer");
+            Assert.Equal(1, await footer.GetByRole(AriaRole.Link, new LocatorGetByRoleOptions { Name = "Privacy notice" }).CountAsync());
+            Assert.Equal(1, await footer.GetByRole(AriaRole.Link, new LocatorGetByRoleOptions { Name = "Booking terms" }).CountAsync());
         }
     }
 
-    // I26.1, and S1.4 again inside the test process, where coverage can be measured.
+    // I26.1, I43.3, and S1.4 again inside the test process, where coverage can be measured.
     [Fact]
-    public async Task PublicPages_InTheTestProcess_StartWithQuoteLinkAndPhoneLink()
+    public async Task PublicPages_InTheTestProcess_StartWithQuoteLinkAndPhoneLink_AndEndWithLegalLinks()
     {
         await using WebApplicationFactory<Program> factory = CreateFactory();
         using HttpClient client = factory.CreateClient();
@@ -45,12 +48,15 @@ public sealed class ContactTests(RunningApp app)
             string header = page[page.IndexOf("<header>", StringComparison.Ordinal)..page.IndexOf("</header>", StringComparison.Ordinal)];
             Assert.Contains("<a href=\"/quote\">Get a quote</a>", header, StringComparison.Ordinal);
             Assert.Contains(PhoneLink, header, StringComparison.Ordinal);
+            string footer = page[page.IndexOf("<footer>", StringComparison.Ordinal)..page.IndexOf("</footer>", StringComparison.Ordinal)];
+            Assert.Contains("<a href=\"/privacy\">Privacy notice</a>", footer, StringComparison.Ordinal);
+            Assert.Contains("<a href=\"/booking-terms\">Booking terms</a>", footer, StringComparison.Ordinal);
         }
     }
 
     // The last two addresses match no page and no case study, so they show the "Page not found" page.
     private static readonly string[] PublicPages =
-        ["/", "/case-studies", "/case-studies/home-office-sockets", "/quote", "/case-studies/never-used", "/no-such-page"];
+        ["/", "/case-studies", "/case-studies/home-office-sockets", "/quote", "/privacy", "/booking-terms", "/case-studies/never-used", "/no-such-page"];
 
     private WebApplicationFactory<Program> CreateFactory() =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(
