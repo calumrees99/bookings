@@ -45,8 +45,6 @@ The rules are in [docs/coding-standards.md](docs/coding-standards.md). `CLAUDE.m
 
 Claude runs in a container with its own GitHub identity. Its pull requests merge by themselves once every check passes, but only for issues you have approved. Changes to the guardrails, listed in `.github/CODEOWNERS`, also wait for your approval.
 
-This has not been seen to work on GitHub yet.
-
 Run `scripts/Enable-SpecApprovedCheck.ps1` first. Then, with Docker Desktop running, set Claude up once from PowerShell:
 
 ```powershell
