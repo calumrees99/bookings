@@ -24,6 +24,33 @@ These rules apply to all code in the factory, whether a person or Claude writes 
 
 `scripts/check.sh` runs everything that works on a laptop. GitHub Actions should call the same script, so a local pass and a pipeline pass mean the same thing.
 
+## Specifications
+
+Every piece of work starts as a GitHub issue, made with the "Piece of work" form. That includes fixes and changes to the factory. Claude writes the acceptance criteria into the issue, and Calum reads it and adds the `spec-approved` label.
+
+| ID | Rule | Enforced by |
+| --- | --- | --- |
+| SPC-1 | A pull request closes only open issues that Calum approved. Calum adds the label by hand, and editing the issue afterwards cancels the approval. | Test: `check-spec.sh` |
+| SPC-2 | Each criterion is a table row with a number, a "Given, when, then" sentence, and Critical, High, Medium or Low for what happens if it fails. | Test: `check-spec.sh` |
+
+The table is the one in the product specification:
+
+```markdown
+### Acceptance criteria
+
+| No. | Given, when, then | If it fails |
+| --- | --- | --- |
+| S3.8 | Given a quote older than 24 hours, when the customer tries to book, then they are asked to recalculate and no booking is made | High |
+```
+
+Copy the number from the product specification and never reuse it. Work that is not in the product specification uses `I`, the issue number and a count, such as `I12.1`.
+
+These rules block a merge once an admin has run `scripts/Enable-SpecApprovedCheck.ps1`. Three limits to know about:
+
+- GitHub records whether an app added the label. A label that Claude adds with Calum's own GitHub CLI sign-in looks the same as one that Calum adds, so the rule is only firm once Claude has its own identity.
+- The check cannot tell whether a pull request does only what its issue says. That is for review.
+- When approval changes, the check runs again on open pull requests by itself. It takes about a minute, so do not merge in that time.
+
 ## Application code
 
 | ID | Rule | Enforced by |
@@ -55,7 +82,7 @@ These rules apply to all code in the factory, whether a person or Claude writes 
 
 | ID | Rule | Enforced by |
 | --- | --- | --- |
-| TST-1 | Every acceptance criterion has at least one test that names its ID. | Review, until the specification settles its ID format and a test can compare the two |
+| TST-1 | Every acceptance criterion has at least one test that names its ID. | Review, until a test compares the numbers in SPC-2 with the tests |
 | TST-2 | Unit tests cover 90% of branches in `Domain`. Integration tests cover 80% of lines in `Web` and `Infrastructure`. | Test: Coverlet thresholds |
 | TST-3 | A bug fix includes a test that failed before the fix. | Review |
 | TST-4 | Tests that need a database use SQL Server in a container, never an in-memory substitute. | Test: `LayerTests` |
