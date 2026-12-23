@@ -34,6 +34,7 @@ app.UseAuthorization();
 app.UseAntiforgery();
 app.MapRazorComponents<App>();
 app.MapGet("/health", () => Results.Ok()).AllowAnonymous();
+app.MapGet("/case-studies/{slug}/photos/{position:int}", CaseStudyPhotos.GetAsync).AllowAnonymous();
 app.MapGet("/api/bookings/{id:guid}", (Guid id, ILogger<Program> logger) =>
 {
     Log.BookingViewed(logger, id);
