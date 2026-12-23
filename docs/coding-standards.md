@@ -89,7 +89,7 @@ These rules block a merge once an admin has run `scripts/Enable-SpecApprovedChec
 | TST-5 | No skipped tests, and no fixed waits. | Test: `SuppressionTests`. Linter: RS0030 |
 | TST-6 | Two people booking the same slot at the same moment: exactly one succeeds. | Test: integration |
 | TST-7 | Public pages have no serious or critical accessibility faults. | Test: Playwright with axe |
-| TST-8 | Never weaken a test, limit or check to make a build pass. | Review. `.claude/settings.json` also makes Claude ask before editing those files |
+| TST-8 | Never weaken a test, limit or check to make a build pass. | Review. `.github/CODEOWNERS` makes a change to a check's files wait for Calum. Test: `ProjectSettingsTests` fails when a project file under `src` or `tests` sets warnings, analysis, nullable checks or package audits |
 
 ## Security
 
@@ -160,13 +160,12 @@ These rules block a merge once an admin has run `scripts/Enable-SpecApprovedChec
 - **Claude opens.** Claude works in the container in `containers/claude`, as its own private GitHub App. A second container holds the app's private key and gives Claude only a token that lasts an hour.
 - **A worker starts the work.** A container looks for approved issues once a minute and runs Claude on them, one at a time. It leaves alone an issue that is assigned or already has a pull request, so assign an issue before building it any other way. It gives Claude only the approved specification, never the title or comments. After three attempts it says why on the issue and stops.
 - **GitHub merges.** Another container sets each pull request to merge by itself, and updates its branch when `main` moves on. It covers every pull request from a branch in this repository, including Calum's. A draft is left alone. If Docker Desktop is not running, new pull requests wait.
-- **Calum approves guardrail changes.** `.github/CODEOWNERS` lists them: workflows, scripts, containers, the rule tests, Terraform, these standards, Claude's rules, and the settings of each analyzer and scanner. An approval from Claude or any other app does not count. GitHub's extra approval for unattributed changes is off, because nobody else could give it.
+- **Calum approves guardrail changes.** `.github/CODEOWNERS` lists them: workflows, scripts, containers, the rule tests, Terraform, these standards, Claude's rules, the Claude Code settings in any folder (`.claude` and `.mcp.json`), and the settings of each analyzer and scanner. `GuardrailTests` checks that the list covers them. Claude does not ask before editing any of these, so this approval is the only check on them. An approval from Claude or any other app does not count. GitHub's extra approval for unattributed changes is off, because nobody else could give it.
 
-Three cases need more than that:
+Two cases need more than that:
 
 - **A guardrail change opened under Calum's account cannot merge.** GitHub does not let an author approve their own work. This includes pull requests that a Claude project thread opens. Ask Claude in the container to open the pull request from the same branch.
 - **A workflow change needs Calum to push it.** Claude opens the pull request, then Calum pushes the change to its branch, approves it and merges it. Claude's app may not touch workflows.
-- **The worker cannot edit files that need a prompt.** `.claude/settings.json` lists them, and nobody is there to answer. Build those issues with Claude in the container.
 
 What this does not catch: Claude can still weaken an ordinary test, add a package, or suppress a rule with a reason, and that merges if the checks pass.
 

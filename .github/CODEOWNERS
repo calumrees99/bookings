@@ -4,12 +4,15 @@
 
 # How work is checked, and the rules Claude follows.
 /.github/                 @calumrees99
-/.claude/                 @calumrees99
 CLAUDE.md                 @calumrees99
 /docs/coding-standards.md @calumrees99
 /scripts/                 @calumrees99
 /containers/              @calumrees99
 /tests/ArchitectureTests/ @calumrees99
+
+# Settings that Claude Code loads, in any folder.
+.claude/                  @calumrees99
+.mcp.json                 @calumrees99
 
 # What gets built in Azure, and what it costs.
 /infra/                   @calumrees99
