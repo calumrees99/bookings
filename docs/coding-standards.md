@@ -66,7 +66,7 @@ These rules block a merge once an admin has run `scripts/Enable-SpecApprovedChec
 | APP-9 | No unused code and no TODO comments. Open an issue instead. | Linter: IDE0005, IDE0051, IDE0052, IDE0060, CA1812, MA0026 |
 | APP-10 | Every suppressed check gives its reason on the same line. | Test: `SuppressionTests` |
 | APP-11 | Settings come from a typed options class, not from environment variables read in code. | Linter: RS0030 |
-| APP-12 | The database schema changes only through an Entity Framework migration. | Test: `dotnet ef migrations has-pending-model-changes` |
+| APP-12 | The database schema changes only through an Entity Framework migration. | Test: `MigrationTests` |
 | APP-13 | A release never drops or renames a column that the previous release still uses. | Review |
 
 ## Naming
@@ -171,7 +171,7 @@ A small sample project passes these checks. I then broke rules on purpose and co
 
 - **Seen to fail as intended:** APP-2 to APP-6, APP-8, APP-10, APP-11, TST-4, NAM-1 to NAM-4, SEC-1, SEC-2, SEC-4 and SEC-5 (linter part), SEC-6, SEC-7, CON-1, CON-2, IAC-1 to IAC-4, IAC-6, IAC-7, GHA-1 to GHA-9, PR-1 to PR-3. Also the method length limit, the `Domain` coverage limit in TST-2, skipped tests and fixed waits in TST-5, the clock ban in APP-7, and the unused usings, unused members and TODO checks in APP-9.
 - **Seen to work on GitHub, 22 December 2026:** the standards checks, Trivy and CodeQL passed on the first push, and CodeQL had no open alerts. GitHub refused a direct push to `main` (PR-4). Secret scanning, push protection and the setting that requires SHA pinning (GHA-1) read back as on.
-- **Not tested yet:** Trivy, CodeQL, push protection and required SHA pinning have not been seen to block a deliberate fault. Playwright and the integration tests need the real application. The production environment (IAC-8) does not exist yet. The unused-parameter and unused-class checks in APP-9 and the version pins in IAC-5 are configured but were not triggered.
+- **Not tested yet:** Trivy, CodeQL, push protection and required SHA pinning have not been seen to block a deliberate fault. Playwright needs the real application. The integration tests cover one page and one table so far. The production environment (IAC-8) does not exist yet. The unused-parameter and unused-class checks in APP-9 and the version pins in IAC-5 are configured but were not triggered.
 
 Three limits to know about:
 
