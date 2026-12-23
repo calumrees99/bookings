@@ -1,0 +1,27 @@
+@inherits Microsoft.AspNetCore.Components.LayoutComponentBase
+@using Infrastructure
+@using Microsoft.EntityFrameworkCore
+@inject AppDbContext Database
+@* The page waits for the settings, because the two share a database connection that takes one query at a time. *@
+@if (_settings is not null)
+{
+    <header>
+        <a href="/quote">Get a quote</a>
+        <PhoneLink Number="@_settings.Phone" />
+    </header>
+    <main>
+        <Microsoft.AspNetCore.Components.CascadingValue Value="_settings" IsFixed="true">
+            @Body
+        </Microsoft.AspNetCore.Components.CascadingValue>
+    </main>
+}
+
+@code {
+    private BusinessSettings? _settings;
+
+    [CascadingParameter]
+    public required HttpContext HttpContext { get; set; }
+
+    protected override async Task OnInitializedAsync() =>
+        _settings = await Database.BusinessSettings.AsNoTracking().SingleAsync(HttpContext.RequestAborted);
+}

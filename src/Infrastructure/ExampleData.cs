@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Infrastructure;
 
-/// <summary>Invented case studies for a local copy. They are not in a migration, so a real database never gets them.</summary>
+/// <summary>Invented case studies, with drawings in place of photos, for a local copy. They are not in a migration, so a real database never gets them.</summary>
 public static class ExampleData
 {
     public static async Task AddCaseStudiesAsync(AppDbContext database, TimeProvider clock, CancellationToken cancellationToken)
@@ -24,6 +24,11 @@ public static class ExampleData
                 Story = "The old fittings left the worktops in shadow. We replaced all six, tested the circuit and left the room tidy the same afternoon.",
                 Area = "Exampleton",
                 PublishedAt = now.AddDays(-30),
+                Photos =
+                {
+                    await DrawingAsync(1, "kitchen-before.png", "Before: a dim kitchen with the worktop in shadow.", cancellationToken),
+                    await DrawingAsync(2, "kitchen-after.png", "After: six new lights shining on the same worktop.", cancellationToken),
+                },
             },
             new CaseStudy
             {
@@ -33,6 +38,11 @@ public static class ExampleData
                 Story = "A spare room had one socket for a whole desk of equipment. We added three double sockets to the existing circuit and tested each one.",
                 Area = "Sampleford",
                 PublishedAt = now.AddDays(-7),
+                Photos =
+                {
+                    await DrawingAsync(1, "office-before.png", "Before: a desk with four cables running to one extension lead on the floor.", cancellationToken),
+                    await DrawingAsync(2, "office-after.png", "After: three double sockets on the wall behind the desk, and a clear floor.", cancellationToken),
+                },
             },
             new CaseStudy
             {
@@ -43,5 +53,14 @@ public static class ExampleData
                 Area = "Exampleton",
             });
         await database.SaveChangesAsync(cancellationToken);
+    }
+
+    private static async Task<CaseStudyPhoto> DrawingAsync(int position, string file, string description, CancellationToken cancellationToken)
+    {
+        await using Stream drawing = typeof(ExampleData).Assembly.GetManifestResourceStream(file)
+            ?? throw new InvalidOperationException($"The drawing {file} is not in the build.");
+        using MemoryStream content = new();
+        await drawing.CopyToAsync(content, cancellationToken);
+        return new CaseStudyPhoto { Position = position, Description = description, ContentType = "image/png", Content = content.ToArray() };
     }
 }

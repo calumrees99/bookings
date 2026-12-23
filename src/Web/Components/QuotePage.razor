@@ -1,0 +1,11 @@
+@page "/quote"
+@attribute [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+<h1>Get a quote</h1>
+<p>Online quotes are not ready yet. Please call us for a price.</p>
+<p><PhoneLink Number="@Settings.Phone" /></p>
+<p><a href="/">Home</a></p>
+
+@code {
+    [CascadingParameter]
+    public required Infrastructure.BusinessSettings Settings { get; set; }
+}

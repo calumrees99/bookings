@@ -1,0 +1,6 @@
+<a href="tel:@Number.Replace(" ", "", StringComparison.Ordinal)">Call @Number</a>
+
+@code {
+    [Parameter, EditorRequired]
+    public required string Number { get; set; }
+}

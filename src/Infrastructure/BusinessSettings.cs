@@ -8,4 +8,8 @@ public sealed class BusinessSettings
 
     [MaxLength(100)]
     public required string BusinessName { get; set; }
+
+    /// <summary>As visitors see it, such as "07700 900000".</summary>
+    [MaxLength(20)]
+    public required string Phone { get; set; }
 }
