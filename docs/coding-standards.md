@@ -158,13 +158,15 @@ These rules block a merge once an admin has run `scripts/Enable-SpecApprovedChec
 
 - **Calum approves the work.** The `spec-approved` label on the issue is the one manual step for ordinary work.
 - **Claude opens.** Claude works in the container in `containers/claude`, as its own private GitHub App. A second container holds the app's private key and gives Claude only a token that lasts an hour.
-- **GitHub merges.** A third container sets each pull request to merge by itself, and updates its branch when `main` moves on. It covers every pull request from a branch in this repository, including Calum's. A draft is left alone. If Docker Desktop is not running, new pull requests wait.
+- **A worker starts the work.** A container looks for approved issues once a minute and runs Claude on them, one at a time. It leaves alone an issue that is assigned or already has a pull request, so assign an issue before building it any other way. It gives Claude only the approved specification, never the title or comments. After three attempts it says why on the issue and stops.
+- **GitHub merges.** Another container sets each pull request to merge by itself, and updates its branch when `main` moves on. It covers every pull request from a branch in this repository, including Calum's. A draft is left alone. If Docker Desktop is not running, new pull requests wait.
 - **Calum approves guardrail changes.** `.github/CODEOWNERS` lists them: workflows, scripts, containers, the rule tests, Terraform, these standards, Claude's rules, and the settings of each analyzer and scanner. An approval from Claude or any other app does not count. GitHub's extra approval for unattributed changes is off, because nobody else could give it.
 
-Two cases need more than that:
+Three cases need more than that:
 
 - **A guardrail change opened under Calum's account cannot merge.** GitHub does not let an author approve their own work. This includes pull requests that a Claude project thread opens. Ask Claude in the container to open the pull request from the same branch.
 - **A workflow change needs Calum to push it.** Claude opens the pull request, then Calum pushes the change to its branch, approves it and merges it. Claude's app may not touch workflows.
+- **The worker cannot edit files that need a prompt.** `.claude/settings.json` lists them, and nobody is there to answer. Build those issues with Claude in the container.
 
 What this does not catch: Claude can still weaken an ordinary test, add a package, or suppress a rule with a reason, and that merges if the checks pass.
 
