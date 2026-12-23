@@ -1,0 +1,49 @@
+@using Infrastructure
+@inject QuoteEstimates Estimates
+@inject QuoteHolds Holds
+@inject NavigationManager Navigation
+@* The held time, where the customer will give their details (issue 51). QuotePage shows this only after the safety questions are passed. *@
+@if (_lookup.Estimate is { } estimate && _hold is { } hold)
+{
+    <h1>Your time is held</h1>
+    <EstimateSummary Estimate="@estimate">
+        <dt>Time</dt>
+        <dd>@Display.When(hold.StartsAt), UK time</dd>
+    </EstimateSummary>
+    <p>We are holding this time for you until @Display.Time(hold.HeldUntil).</p>
+    <p>Sending a request online is not ready yet. To book this time, please call us.</p>
+    <p><PhoneLink Number="@Settings.Phone" /></p>
+    <p><a href="@QuotePage.TimeAddress">Choose a different time</a></p>
+}
+else if (_lookup.Estimate is not null)
+{
+    <TimeStep HoldEnded="true" />
+}
+else if (_lookup.State == EstimateState.OutOfDate)
+{
+    <OutOfDateEstimate />
+}
+
+@code {
+    private EstimateLookup _lookup = EstimateLookup.None;
+    private StoredHold? _hold;
+
+    [CascadingParameter]
+    public required HttpContext HttpContext { get; set; }
+
+    [CascadingParameter]
+    public required BusinessSettings Settings { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _lookup = await Estimates.FindAsync(HttpContext, HttpContext.RequestAborted);
+        if (_lookup.Estimate is { } estimate)
+        {
+            _hold = await Holds.FindAsync(HttpContext, estimate, HttpContext.RequestAborted);
+        }
+        else if (_lookup.State == EstimateState.None)
+        {
+            Navigation.NavigateTo(PriceStep.JobQuestions);
+        }
+    }
+}

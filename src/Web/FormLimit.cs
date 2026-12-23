@@ -1,4 +1,5 @@
 using System.Threading.RateLimiting;
+using Microsoft.Extensions.Options;
 
 namespace Web;
 
@@ -11,23 +12,29 @@ public sealed class FormLimit : IDisposable
     public const string Safety = "safety";
     public const string Job = "job";
     public const string Enquiry = "enquiry";
+    public const string Hold = "hold";
 
     private const int FormsPerMinute = 30;
 
     // Issue 45 chose this limit, which the product specification leaves open.
     private const int EnquiriesPerHour = 5;
 
-    private readonly PartitionedRateLimiter<(string Form, string? Address)> _limiter =
-        PartitionedRateLimiter.Create<(string Form, string? Address), (string Form, string? Address)>(
-            formAndAddress => formAndAddress.Form == Enquiry
-                ? RateLimitPartition.GetSlidingWindowLimiter(formAndAddress, _ => PerHour)
-                : RateLimitPartition.GetFixedWindowLimiter(formAndAddress, _ => PerMinute));
+    private readonly PartitionedRateLimiter<(string Form, string? Address)> _limiter;
+
+    public FormLimit(IOptions<HoldOptions> holds)
+    {
+        ArgumentNullException.ThrowIfNull(holds);
+        int holdsPerHour = holds.Value.PerHour;
+        _limiter = PartitionedRateLimiter.Create<(string Form, string? Address), (string Form, string? Address)>(
+            formAndAddress => formAndAddress.Form switch
+            {
+                Enquiry => RateLimitPartition.GetSlidingWindowLimiter(formAndAddress, _ => PerHour(EnquiriesPerHour)),
+                Hold => RateLimitPartition.GetSlidingWindowLimiter(formAndAddress, _ => PerHour(holdsPerHour)),
+                _ => RateLimitPartition.GetFixedWindowLimiter(formAndAddress, _ => PerMinute),
+            });
+    }
 
     private static FixedWindowRateLimiterOptions PerMinute => new() { PermitLimit = FormsPerMinute, Window = TimeSpan.FromMinutes(1) };
-
-    // Any 60 minutes in a row, counted to the minute, so that the count cannot double where two hours meet.
-    private static SlidingWindowRateLimiterOptions PerHour =>
-        new() { PermitLimit = EnquiriesPerHour, Window = TimeSpan.FromHours(1), SegmentsPerWindow = 60 };
 
     /// <summary>Each form has its own count, so answering one does not use up the other.</summary>
     public bool Allows(HttpContext context, string form)
@@ -38,4 +45,8 @@ public sealed class FormLimit : IDisposable
     }
 
     public void Dispose() => _limiter.Dispose();
+
+    // Any 60 minutes in a row, counted to the minute, so that the count cannot double where two hours meet.
+    private static SlidingWindowRateLimiterOptions PerHour(int limit) =>
+        new() { PermitLimit = limit, Window = TimeSpan.FromHours(1), SegmentsPerWindow = 60 };
 }

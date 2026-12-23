@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Domain;
 using Infrastructure;
 using Microsoft.AspNetCore.DataProtection;
@@ -28,7 +27,7 @@ public sealed class QuoteEstimates(AppDbContext database, TimeProvider time, IDa
         database.Estimates.Add(estimate);
         await database.SaveChangesAsync(cancellationToken);
         Log.EstimateSaved(logger, estimate.Id);
-        context.Response.Cookies.Append(CookieName, _protector.Protect(estimate.Id.ToString("N")), new CookieOptions
+        context.Response.Cookies.Append(CookieName, SignedId.Protect(_protector, estimate.Id), new CookieOptions
         {
             HttpOnly = true,
             IsEssential = true,
@@ -44,7 +43,7 @@ public sealed class QuoteEstimates(AppDbContext database, TimeProvider time, IDa
     public async Task<EstimateLookup> FindAsync(HttpContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if (SafetyAnswer.Read(context.Request) != SafetyResult.Clear || ReadId(context.Request) is not { } id)
+        if (SafetyAnswer.Read(context.Request) != SafetyResult.Clear || SignedId.Unprotect(_protector, context.Request.Cookies[CookieName]) is not { } id)
         {
             return EstimateLookup.None;
         }
@@ -58,22 +57,5 @@ public sealed class QuoteEstimates(AppDbContext database, TimeProvider time, IDa
         return EstimateExpiry.IsUsable(estimate.MadeAt, time.GetUtcNow())
             ? new EstimateLookup(EstimateState.Usable, estimate)
             : new EstimateLookup(EstimateState.OutOfDate, null);
-    }
-
-    private Guid? ReadId(HttpRequest request)
-    {
-        if (request.Cookies[CookieName] is not { } cookie)
-        {
-            return null;
-        }
-
-        try
-        {
-            return Guid.TryParseExact(_protector.Unprotect(cookie), "N", out Guid id) ? id : null;
-        }
-        catch (Exception exception) when (exception is CryptographicException or FormatException)
-        {
-            return null;
-        }
     }
 }

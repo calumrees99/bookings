@@ -1,49 +1,63 @@
 @using Domain
 @using Infrastructure
 @inject QuoteEstimates Estimates
+@inject QuoteHolds Holds
 @inject QuoteTimes Times
+@inject FormLimit FormLimit
 @inject NavigationManager Navigation
-@* The free times for the saved estimate (story S4). QuotePage shows this only after the safety questions are passed. *@
+@inject ILogger<TimeStep> Logger
+@* The free times for the saved estimate (story S4), each a button that holds it (story S5). QuotePage shows this only after the safety questions are passed. *@
 @if (_lookup.Estimate is { } estimate && _times is not null)
 {
     <h1>Choose a time</h1>
+    @if (_problem is not null)
+    {
+        <p id="problem" role="alert"><strong>@_problem</strong></p>
+    }
+    @if (_limited)
+    {
+        <p><PhoneLink Number="@Settings.Phone" /></p>
+    }
     <p>When a visit of about @Display.Duration(estimate.Visit) could start, in UK time.</p>
     <p>The electrician must accept your request before the visit is confirmed.</p>
-    @if (_times.Week is { } week)
-    {
-        <p>Choosing a time online is not ready yet. To book one of these times, please call us.</p>
-        <p><PhoneLink Number="@Settings.Phone" /></p>
-        <h2>Week starting @Display.Day(week.Monday)</h2>
-        <nav aria-label="Weeks" class="weeks">
-            @if (week.Previous is { } previous)
-            {
-                <a href="@QuoteTimes.Address(previous)">Previous week</a>
-            }
-            @if (week.Next is { } next)
-            {
-                <a href="@QuoteTimes.Address(next)">Next week</a>
-            }
-        </nav>
-        @if (week.Days.Count == 0)
+    @* The form is always shown, so that a time sent from an older page is answered here. *@
+    <form method="post" action="@(_times.Week is { } shown ? QuoteTimes.Address(shown.Monday) : QuotePage.TimeAddress)" @formname="hold" @onsubmit="HoldAsync">
+        <AntiforgeryToken />
+        @if (_times.Week is { } week)
         {
-            <p>There are no free times this week.</p>
-        }
-        @foreach (FreeDay day in week.Days)
-        {
-            <h3>@Display.Day(day.Date)</h3>
-            <ul class="times">
-                @foreach (TimeOnly start in day.Starts)
+            <p>Choose a time and we will hold it for you for @HoldExpiry.Lifetime.TotalMinutes minutes while you give your details, or <PhoneLink Number="@Settings.Phone" />.</p>
+            <h2>Week starting @Display.Day(week.Monday)</h2>
+            <nav aria-label="Weeks" class="weeks">
+                @if (week.Previous is { } previous)
                 {
-                    <li>@Display.Time(start)</li>
+                    <a href="@QuoteTimes.Address(previous)">Previous week</a>
                 }
-            </ul>
+                @if (week.Next is { } next)
+                {
+                    <a href="@QuoteTimes.Address(next)">Next week</a>
+                }
+            </nav>
+            @if (week.Days.Count == 0)
+            {
+                <p>There are no free times this week.</p>
+            }
+            @foreach (FreeDay day in week.Days)
+            {
+                <h3>@Display.Day(day.Date)</h3>
+                <ul class="times">
+                    @foreach (TimeOnly start in day.Starts)
+                    {
+                        <li><button type="submit" name="Start" value="@QuoteTimes.StartValue(day.Date, start)" aria-label="@($"{Display.Day(day.Date)} at {Display.Time(start)}")">@Display.Time(start)</button></li>
+                    }
+                </ul>
+            }
         }
-    }
-    else
-    {
-        <p>There are no free times in the next @_times.FurthestAheadDays days.</p>
-        <p><a href="/enquiry">Send an enquiry</a> and we will get back to you, or <PhoneLink Number="@Settings.Phone" />.</p>
-    }
+        else
+        {
+            <p>There are no free times in the next @_times.FurthestAheadDays days.</p>
+            <p><a href="/enquiry">Send an enquiry</a> and we will get back to you, or <PhoneLink Number="@Settings.Phone" />.</p>
+        }
+    </form>
 }
 else if (_lookup.State == EstimateState.OutOfDate)
 {
@@ -53,6 +67,8 @@ else if (_lookup.State == EstimateState.OutOfDate)
 @code {
     private EstimateLookup _lookup = EstimateLookup.None;
     private QuoteWeek? _times;
+    private string? _problem;
+    private bool _limited;
 
     [CascadingParameter]
     public required HttpContext HttpContext { get; set; }
@@ -64,16 +80,51 @@ else if (_lookup.State == EstimateState.OutOfDate)
     [Parameter]
     public string? Week { get; set; }
 
+    /// <summary>True when the browser's hold has ended, so that the customer is told why they are choosing again.</summary>
+    [Parameter]
+    public bool HoldEnded { get; set; }
+
+    /// <summary>The UTC start of the time chosen, such as "2027-03-29T07:00Z".</summary>
+    [SupplyParameterFromForm(FormName = "hold")]
+    public string? Start { get; set; }
+
     protected override async Task OnInitializedAsync()
     {
         _lookup = await Estimates.FindAsync(HttpContext, HttpContext.RequestAborted);
         if (_lookup.Estimate is { } estimate)
         {
-            _times = await Times.FindAsync(estimate, Week, HttpContext.RequestAborted);
+            _problem = HoldEnded ? $"The hold on your time has ended. Times are held for {HoldExpiry.Lifetime.TotalMinutes} minutes. Choose a time again." : null;
+            await FindTimesAsync(estimate);
         }
         else if (_lookup.State == EstimateState.None)
         {
             Navigation.NavigateTo(PriceStep.JobQuestions);
         }
+    }
+
+    private async Task FindTimesAsync(StoredEstimate estimate) =>
+        _times = await Times.FindAsync(estimate, Week, Holds.ReadId(HttpContext.Request), HttpContext.RequestAborted);
+
+    private async Task HoldAsync()
+    {
+        StoredEstimate estimate = _lookup.Estimate!;
+        if (!FormLimit.Allows(HttpContext, FormLimit.Hold))
+        {
+            Log.HoldLimited(Logger, estimate.Id);
+            HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+            _problem = "Times have been chosen too many times from this internet address. To book a time, please call us.";
+            _limited = true;
+            return;
+        }
+
+        if (QuoteTimes.ParseStart(Start) is { } start && await Holds.HoldAsync(HttpContext, estimate, start, HttpContext.RequestAborted))
+        {
+            Navigation.NavigateTo(QuotePage.DetailsAddress);
+            return;
+        }
+
+        HttpContext.Response.StatusCode = StatusCodes.Status409Conflict;
+        _problem = "That time has just gone. Please choose another.";
+        await FindTimesAsync(estimate);
     }
 }

@@ -18,6 +18,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
     public DbSet<StoredEstimate> Estimates => Set<StoredEstimate>();
 
+    public DbSet<StoredHold> Holds => Set<StoredHold>();
+
     public DbSet<PostcodeLocation> Postcodes => Set<PostcodeLocation>();
 
     public DbSet<StoredPriceList> PriceLists => Set<StoredPriceList>();
@@ -41,6 +43,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         modelBuilder.Entity<BlockedTime>().HasIndex(block => block.StartsAt);
         modelBuilder.Entity<BlockedTime>().ToTable(
             table => table.HasCheckConstraint("CK_BlockedTimes_EndsAfterStart", "[EndsAt] > [StartsAt]"));
+        modelBuilder.Entity<StoredHold>().HasOne<StoredEstimate>().WithMany().HasForeignKey(hold => hold.EstimateId);
+        modelBuilder.Entity<StoredHold>().HasIndex(hold => hold.StartsAt);
+        modelBuilder.Entity<StoredHold>().ToTable(
+            table => table.HasCheckConstraint("CK_Holds_EndsAfterStart", "[EndsAt] > [StartsAt]"));
         modelBuilder.Entity<CaseStudyPhoto>().ToTable(
             table => table.HasCheckConstraint("CK_CaseStudyPhotos_Description", "TRIM([Description]) <> ''"));
     }

@@ -1,0 +1,25 @@
+@using Infrastructure
+@* The saved estimate as the customer was shown it. *@
+<dl>
+    <dt>Job</dt>
+    <dd>@Estimate.JobDescription</dd>
+    @if (Estimate.UnitName is not null)
+    {
+        <dt>How many</dt>
+        <dd>@Estimate.Units @Estimate.UnitName</dd>
+    }
+    <dt>Price</dt>
+    <dd>@Display.Pounds(Estimate.Low) to @Display.Pounds(Estimate.High)@(Estimate.VatIncluded ? ", including VAT" : "")</dd>
+    <dt>Visit</dt>
+    <dd>About @Display.Duration(Estimate.Visit)</dd>
+    @ChildContent
+</dl>
+
+@code {
+    [Parameter, EditorRequired]
+    public required StoredEstimate Estimate { get; set; }
+
+    /// <summary>More terms and descriptions for the list.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}
