@@ -1,6 +1,7 @@
 using Infrastructure;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Web;
 using Web.Components;
@@ -9,6 +10,8 @@ WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 // Docker Compose puts the generated connection string here. Elsewhere it is an ordinary setting.
 builder.Configuration.AddKeyPerFile("/run/settings", optional: true);
 builder.Services.AddDbContext<AppDbContext>(options => options.UseSqlServer(builder.Configuration.GetConnectionString("Bookings")));
+// Form tokens must outlive a restart and work on every copy of the website. The name keeps the keys the same wherever it runs.
+builder.Services.AddDataProtection().SetApplicationName("Bookings").PersistKeysToDbContext<AppDbContext>();
 builder.Services.AddRazorComponents();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<SafetyFormLimit>();

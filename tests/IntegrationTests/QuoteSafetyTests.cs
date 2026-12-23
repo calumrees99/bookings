@@ -1,7 +1,10 @@
 using System.Net;
 using System.Text.RegularExpressions;
 using Domain;
+using Infrastructure;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Mvc.Testing.Handlers;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Playwright;
 using Xunit;
 
@@ -150,6 +153,56 @@ public sealed partial class QuoteSafetyTests(RunningApp app)
         AssertAdvice(await ReadMainAsync(danger));
     }
 
+    // I35.1. A new factory is a new copy of the website, with nothing kept in memory from the one that showed the form.
+    [Fact]
+    public async Task DangerSign_SentAfterARestart_ShowsAdvice()
+    {
+        CookieContainer cookies = new();
+        string token = await OpenQuestionsThenRestartAsync(cookies);
+        await using WebApplicationFactory<Program> factory = CreateFactory();
+        using HttpClient client = CreateClient(factory, cookies);
+
+        using HttpResponseMessage answer = await SendAsync(client, QuoteAddress, token, "safety", ("Signs", "Sparks or scorch marks"));
+
+        Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
+        AssertAdvice(await ReadMainAsync(answer));
+    }
+
+    // I35.2
+    [Fact]
+    public async Task NoneApply_SentAfterARestart_ReachesTheNextStep()
+    {
+        CookieContainer cookies = new();
+        string token = await OpenQuestionsThenRestartAsync(cookies);
+        await using WebApplicationFactory<Program> factory = CreateFactory();
+        using HttpClient client = CreateClient(factory, cookies);
+
+        using HttpResponseMessage answer = await SendAsync(client, QuoteAddress, token, "safety", ("NoneApply", "true"));
+
+        Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
+        Assert.Equal(NextStep, answer.RequestMessage!.RequestUri!.PathAndQuery);
+        Assert.Contains(NotReady, await ReadMainAsync(answer), StringComparison.Ordinal);
+    }
+
+    // I35.3
+    [Theory]
+    [InlineData("")]
+    [InlineData("CfDJ8NotARealTokenFromThisWebsite")]
+    public async Task SafetyForm_WithAMissingOrFalseTokenAfterARestart_IsRefused(string falseToken)
+    {
+        CookieContainer cookies = new();
+        string token = await OpenQuestionsThenRestartAsync(cookies);
+        await using WebApplicationFactory<Program> factory = CreateFactory();
+        using HttpClient client = CreateClient(factory, cookies);
+
+        using HttpResponseMessage refused = await SendAsync(client, QuoteAddress, falseToken, "safety", ("NoneApply", "true"));
+        using HttpResponseMessage altered = await SendAsync(client, QuoteAddress, token[..^4] + "AAAA", "safety", ("NoneApply", "true"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, altered.StatusCode);
+        Assert.Null(cookies.GetAllCookies()["quote-safety"]);
+    }
+
     // S2.1 and S2.3 again in Chrome on a small phone, using only the keyboard. The pages come from the built image.
     [Fact]
     public async Task Questions_InABrowserWithAKeyboard_LeadToAdvice()
@@ -175,6 +228,24 @@ public sealed partial class QuoteSafetyTests(RunningApp app)
     private WebApplicationFactory<Program> CreateFactory() =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(
             host => host.UseSetting("ConnectionStrings:Bookings", app.ConnectionString));
+
+    /// <summary>Opens the safety questions on one copy of the website, which then stops, and returns the form's token.</summary>
+    private async Task<string> OpenQuestionsThenRestartAsync(CookieContainer cookies)
+    {
+        string token;
+        await using (WebApplicationFactory<Program> before = CreateFactory())
+        {
+            using HttpClient client = CreateClient(before, cookies);
+            token = await GetTokenAsync(client);
+        }
+
+        await using AppDbContext database = app.OpenDatabase();
+        Assert.NotEmpty(await database.DataProtectionKeys.ToListAsync(TestContext.Current.CancellationToken));
+        return token;
+    }
+
+    private static HttpClient CreateClient(WebApplicationFactory<Program> factory, CookieContainer cookies) =>
+        factory.CreateDefaultClient(new Uri("http://localhost"), new RedirectHandler(), new CookieContainerHandler(cookies));
 
     private static async Task<string> GetTokenAsync(HttpClient client)
     {
