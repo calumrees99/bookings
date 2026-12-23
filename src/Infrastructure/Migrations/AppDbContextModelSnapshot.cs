@@ -35,6 +35,11 @@ namespace Infrastructure.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<string>("Phone")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.HasKey("Id");
 
                     b.ToTable("BusinessSettings");
@@ -43,7 +48,8 @@ namespace Infrastructure.Migrations
                         new
                         {
                             Id = 1,
-                            BusinessName = "Example Electrical"
+                            BusinessName = "Example Electrical",
+                            Phone = "07700 900000"
                         });
                 });
 

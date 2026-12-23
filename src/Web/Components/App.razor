@@ -6,12 +6,13 @@
     <title>Bookings</title>
     <style>
         img { max-width: 100%; height: auto; }
+        header { display: flex; flex-wrap: wrap; gap: 1rem; }
     </style>
 </head>
 <body>
     <Microsoft.AspNetCore.Components.Routing.Router AppAssembly="typeof(App).Assembly" NotFoundPage="typeof(NotFound)">
         <Found Context="route">
-            <Microsoft.AspNetCore.Components.RouteView RouteData="route" />
+            <Microsoft.AspNetCore.Components.RouteView RouteData="route" DefaultLayout="typeof(MainLayout)" />
         </Found>
     </Microsoft.AspNetCore.Components.Routing.Router>
 </body>
