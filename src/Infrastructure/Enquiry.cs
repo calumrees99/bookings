@@ -25,6 +25,22 @@ public sealed class Enquiry
     [MaxLength(MessageText.MostCharacters)]
     public required string Message { get; init; }
 
+    /// <summary>The code of the job on the price list, when the enquiry came from a quote that could not be priced online.</summary>
+    [MaxLength(10)]
+    public string? JobCode { get; init; }
+
+    /// <summary>How many, from the quote. 1 for a job that does not ask.</summary>
+    public int? Units { get; init; }
+
+    /// <summary>From the quote, when the job asks.</summary>
+    public bool? InBathOrShowerRoom { get; init; }
+
+    /// <summary>From the quote, when the job asks.</summary>
+    public bool? CeilingOver3Metres { get; init; }
+
+    /// <summary>From the quote, when the job asks. Stored as its name, such as "NotKnown".</summary>
+    public PropertyAge? PropertyAge { get; init; }
+
     /// <summary>Stored as its name, such as "New".</summary>
     public EnquiryState State { get; set; }
 

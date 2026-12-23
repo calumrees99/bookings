@@ -1,0 +1,58 @@
+@using Domain
+@* The boxes of the enquiry form. The enquiry page and the quote page each wrap them in a form sent to the enquiry page. *@
+@if (Quote is not null)
+{
+    @* The answers go back in the body of the form, never in the address. The enquiry page checks them again. *@
+    JobAnswers carried = JobAnswers.From(Quote);
+    <input type="hidden" name="@nameof(EnquiryPage.QuoteJob)" value="@Quote.Job.Code">
+    <input type="hidden" name="@nameof(EnquiryPage.QuoteReason)" value="@Quote.Reason">
+    @if (carried.Units is not null)
+    {
+        <input type="hidden" name="@nameof(EnquiryPage.QuoteUnits)" value="@carried.Units">
+    }
+    @if (carried.Bathroom is not null)
+    {
+        <input type="hidden" name="@nameof(EnquiryPage.QuoteBathroom)" value="@carried.Bathroom">
+    }
+    @if (carried.HighCeiling is not null)
+    {
+        <input type="hidden" name="@nameof(EnquiryPage.QuoteHighCeiling)" value="@carried.HighCeiling">
+    }
+    @if (carried.Age is not null)
+    {
+        <input type="hidden" name="@nameof(EnquiryPage.QuoteAge)" value="@carried.Age">
+    }
+}
+<p><label for="name">@EnquiryAnswers.NameLabel</label><br><input id="name" name="Name" autocomplete="name" maxlength="@PersonName.MostCharacters" value="@Name"></p>
+<p><label for="email">@EnquiryAnswers.EmailLabel</label><br><input id="email" name="Email" type="email" autocomplete="email" maxlength="@EmailAddress.MostCharacters" value="@Email"></p>
+<p><label for="phone">@EnquiryAnswers.PhoneLabel</label><br><input id="phone" name="Phone" type="tel" autocomplete="tel" size="16" value="@Phone"></p>
+<p><label for="postcode">@EnquiryAnswers.PostcodeLabel</label><br><input id="postcode" name="Postcode" autocomplete="postal-code" size="8" value="@Postcode"></p>
+<p><label for="message">@EnquiryAnswers.MessageLabel</label><br><textarea id="message" name="Message" rows="8" maxlength="@MessageText.MostCharacters">@Message</textarea></p>
+@* A trap for programs that fill in every field. People never see it, and screen readers and the keyboard skip it. *@
+<div class="trap" aria-hidden="true">
+    <label for="website">Leave this empty</label>
+    <input id="website" name="Website" tabindex="-1" autocomplete="off">
+</div>
+<p>We use these details only to deal with your enquiry. Read our <a href="/privacy">privacy notice</a>.</p>
+<p><button type="submit">Send</button></p>
+
+@code {
+    /// <summary>The answers from a quote that could not be priced online, if the enquiry comes from one.</summary>
+    [Parameter]
+    public CarriedQuote? Quote { get; set; }
+
+    [Parameter]
+    public string? Name { get; set; }
+
+    [Parameter]
+    public string? Email { get; set; }
+
+    [Parameter]
+    public string? Phone { get; set; }
+
+    [Parameter]
+    public string? Postcode { get; set; }
+
+    [Parameter]
+    public string? Message { get; set; }
+}

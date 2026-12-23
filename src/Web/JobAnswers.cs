@@ -53,7 +53,67 @@ public sealed record JobAnswers
     }
 
     /// <summary>A message for each question the job asks that has no answer, or one that is not a choice, in the order asked.</summary>
-    public IReadOnlyList<string> Problems(PricedJob job)
+    public IReadOnlyList<string> Problems(PricedJob job) =>
+    [
+        .. AnswerProblems(job),
+        .. Problem(Domain.Postcode.FromText(Postcode) is null, $"{PostcodeQuestion} Enter the whole postcode, such as ZZ1 1AB."),
+    ];
+
+    /// <summary>The answers as the job form shows them, so that they can be sent again from hidden fields.</summary>
+    public static JobAnswers From(CarriedQuote quote)
+    {
+        ArgumentNullException.ThrowIfNull(quote);
+        return new JobAnswers
+        {
+            Units = AsksUnits(quote.Job) ? quote.Units.ToString(CultureInfo.InvariantCulture) : null,
+            Bathroom = YesNoText(quote.InBathOrShowerRoom),
+            HighCeiling = YesNoText(quote.CeilingOver3Metres),
+            Age = AgeText(quote.PropertyAge),
+        };
+    }
+
+    /// <summary>Each question the job asks, with its answer as the customer chose it, in the order asked.</summary>
+    public static IReadOnlyList<(string Question, string Answer)> Describe(CarriedQuote quote)
+    {
+        ArgumentNullException.ThrowIfNull(quote);
+        JobAnswers answers = From(quote);
+        return
+        [
+            .. Described(answers.Units is null ? null : UnitsQuestion(quote.Job), answers.Units),
+            .. Described(BathroomQuestion, Label(YesOrNo, answers.Bathroom)),
+            .. Described(CeilingQuestion, Label(YesOrNo, answers.HighCeiling)),
+            .. Described(AgeQuestion, Label(Ages, answers.Age)),
+        ];
+    }
+
+    /// <summary>Null when an answer the job asks for is missing or not a choice. The postcode is not looked at.</summary>
+    public CarriedQuote? Carry(PricedJob job, NoPriceReason reason)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        return AnswerProblems(job).Count > 0
+            ? null
+            : new CarriedQuote
+            {
+                Job = job,
+                Reason = reason,
+                Units = AsksUnits(job) ? UnitCount() ?? 1 : 1,
+                InBathOrShowerRoom = job.Asks.Contains(JobQuestion.Bathroom) ? YesNo(Bathroom) : null,
+                CeilingOver3Metres = job.Asks.Contains(JobQuestion.HighCeiling) ? YesNo(HighCeiling) : null,
+                PropertyAge = job.Asks.Contains(JobQuestion.PropertyAge) ? PropertyAge() : null,
+            };
+    }
+
+    /// <summary>False when a question the job does not ask has an answer, which its form never offers.</summary>
+    public bool AnswersOnlyWhatIsAsked(PricedJob job)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        return (AsksUnits(job) || string.IsNullOrEmpty(Units))
+            && (job.Asks.Contains(JobQuestion.Bathroom) || string.IsNullOrEmpty(Bathroom))
+            && (job.Asks.Contains(JobQuestion.HighCeiling) || string.IsNullOrEmpty(HighCeiling))
+            && (job.Asks.Contains(JobQuestion.PropertyAge) || string.IsNullOrEmpty(Age));
+    }
+
+    private IReadOnlyList<string> AnswerProblems(PricedJob job)
     {
         ArgumentNullException.ThrowIfNull(job);
         return
@@ -62,7 +122,6 @@ public sealed record JobAnswers
             .. Problem(job.Asks.Contains(JobQuestion.Bathroom) && YesNo(Bathroom) is null, $"{BathroomQuestion} Choose yes or no."),
             .. Problem(job.Asks.Contains(JobQuestion.HighCeiling) && YesNo(HighCeiling) is null, $"{CeilingQuestion} Choose yes or no."),
             .. Problem(job.Asks.Contains(JobQuestion.PropertyAge) && PropertyAge() is null, $"{AgeQuestion} Choose one of the answers."),
-            .. Problem(Domain.Postcode.FromText(Postcode) is null, $"{PostcodeQuestion} Enter the whole postcode, such as ZZ1 1AB."),
         ];
     }
 
@@ -83,6 +142,27 @@ public sealed record JobAnswers
     }
 
     private static string[] Problem(bool found, string message) => found ? [message] : [];
+
+    private static (string Question, string Answer)[] Described(string? question, string? answer) =>
+        question is null || answer is null ? [] : [(question, answer)];
+
+    private static string? Label(IReadOnlyList<(string Value, string Label)> choices, string? value) =>
+        choices.Where(choice => choice.Value == value).Select(choice => choice.Label).FirstOrDefault();
+
+    private static string? YesNoText(bool? answer) => answer switch
+    {
+        true => Yes,
+        false => No,
+        null => null,
+    };
+
+    private static string? AgeText(PropertyAge? age) => age switch
+    {
+        Domain.PropertyAge.BuiltBefore1970 => Before1970,
+        Domain.PropertyAge.Built1970OrLater => In1970OrLater,
+        Domain.PropertyAge.NotKnown => AgeNotKnown,
+        null => null,
+    };
 
     private static bool? YesNo(string? answer) => answer switch
     {

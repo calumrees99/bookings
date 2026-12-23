@@ -1,0 +1,18 @@
+@* Why a quote has no online price, and the answers that go with the enquiry. *@
+<p>@RefusalReason.For(Quote.Job, Quote.Reason)</p>
+<h2>Your answers</h2>
+<dl>
+    <dt>Job</dt>
+    <dd>@Quote.Job.Description</dd>
+    @foreach ((string question, string answer) in JobAnswers.Describe(Quote))
+    {
+        <dt>@question</dt>
+        <dd>@answer</dd>
+    }
+</dl>
+<p>These answers are sent with your enquiry. You can change the postcode below.</p>
+
+@code {
+    [Parameter, EditorRequired]
+    public required CarriedQuote Quote { get; set; }
+}
