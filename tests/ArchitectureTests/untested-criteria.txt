@@ -1,0 +1,9 @@
+# Critical and High acceptance criteria that cannot have a test in this repository.
+# One on each line: the number, a space and the reason. scripts/check-criteria.sh reads this file.
+# A number here that a test names, or that is in no completed issue, fails the check.
+I14.1 GitHub runs "Spec approved" on a real pull request. SpecCheckTests covers the script it calls.
+I14.2 GitHub runs "Spec approved" again after a real approval. SpecCheckTests covers the script it calls.
+I17.1 An earlier list of public addresses. I24.1 replaced it, and EndpointTests holds the list today.
+I20.1 GitHub refuses the merge until the owner approves. CodeOwners tests cover which files need approval.
+I22.1 GitHub merges by itself. Only a real pull request on GitHub can show it.
+I24.1 An earlier list of public addresses. Later issues changed it, and EndpointTests holds the list today.
