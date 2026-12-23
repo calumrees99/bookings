@@ -150,12 +150,20 @@ These rules block a merge once an admin has run `scripts/Enable-SpecApprovedChec
 | PR-2 | The description links an issue, such as `Closes #12`. | Linter: `check-pr.sh` |
 | PR-3 | Aim for 400 changed lines or fewer, not counting lock files and migrations. | Linter: `check-pr.sh`, warns only |
 | PR-4 | `main` changes only by squash-merged pull request, with every check passing. | Setting: ruleset |
-| PR-5 | A person merges. Claude never approves or merges. | Review. `.claude/settings.json` also denies Claude `gh pr merge` |
+| PR-5 | A person approves and merges. Claude never does. | Setting: ruleset with a code owner's approval, once turned on. `.claude/settings.json` also denies Claude `gh pr merge` |
 | PR-6 | The description says what changed, why, how it was tested, and why any new package is needed. | Review |
+| PR-7 | Claude cannot change workflows or repository settings. | Setting: GitHub App permissions, checked by `prove-identity` |
 
-GitHub does not let an author approve their own pull request. The factory design proposes that Claude opens pull requests through its own private GitHub App, so Calum is never the author and can give the one required approval. That app cannot change `.github/workflows`, so Calum pushes workflow changes. If Claude ever opens pull requests under Calum's account instead, a required approval would lock Calum out.
+### Who opens and approves
 
-That app does not exist yet, so the ruleset requires no approval for now. Once it does, set `required_approving_review_count` to 1 in `scripts/Set-GitHubGuardrails.ps1` and run the script again. An admin of the repository runs that script to apply or repair the GitHub settings.
+- **Claude opens.** Claude works in the container in `containers/claude`, as its own private GitHub App. A second container holds the app's private key and gives Claude only a token that lasts an hour.
+- **Calum approves.** `.github/CODEOWNERS` makes Calum the owner of every file, and the ruleset requires an owner's approval. An approval from Claude or any other app does not count. A new push cancels an earlier approval.
+- **Calum's own pull requests cannot be merged.** GitHub does not let an author approve their own work. This includes pull requests that a Claude project thread opens under Calum's account. Ask Claude in the container to open the pull request instead, from the same branch.
+- **Workflow changes need both.** Claude opens the pull request, Calum pushes the change to `.github/workflows` to its branch, then approves it.
+
+An admin turns this on with `scripts/Set-ClaudeIdentity.ps1`. It creates the app, proves that it works, and only then runs `scripts/Set-GitHubGuardrails.ps1 -RequireApproval`. Until it has run, the ruleset requires no approval. If a mistake here ever blocks every merge, `-RequireApproval:$false` turns the approval off again.
+
+Do not open the container through an editor's dev container feature. Editors can pass the computer's own GitHub sign-in into it.
 
 ## What has been tested
 
@@ -187,3 +195,4 @@ Change this file, the tool's configuration and `CLAUDE.md` in one pull request. 
 - [zizmor audits](https://docs.zizmor.sh/audits/)
 - [Betterleaks](https://github.com/betterleaks/betterleaks)
 - [How Claude Code reads CLAUDE.md](https://code.claude.com/docs/en/memory)
+- **Not tested yet, Claude's identity:** `scripts/Set-ClaudeIdentity.ps1` has run only against a stand-in for GitHub.

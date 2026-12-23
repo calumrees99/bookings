@@ -1,10 +1,15 @@
 # Turns on the GitHub guardrails for a repository. Safe to run again: it updates what is already there.
 #
 # Needs the GitHub CLI (winget install --id GitHub.cli) and an account that is an admin of the repository.
-# Usage: powershell -ExecutionPolicy Bypass -File .\Set-GitHubGuardrails.ps1
+# Usage: powershell -ExecutionPolicy Bypass -File .\scripts\Set-GitHubGuardrails.ps1
+#
+# -RequireApproval makes a code owner's approval required. Set-ClaudeIdentity.ps1 uses it once Claude can open
+# pull requests as itself. Leaving it out keeps the current choice. If nothing can be merged, turn it off from
+# a PowerShell window with: .\scripts\Set-GitHubGuardrails.ps1 -RequireApproval:$false
 
 param(
-    [string]$Repository = 'calumrees99/bookings'
+    [string]$Repository = 'calumrees99/bookings',
+    [switch]$RequireApproval
 )
 
 Set-StrictMode -Version Latest
@@ -98,9 +103,35 @@ Invoke-GitHub PUT "repos/$Repository/actions/permissions" ($body | ConvertTo-Jso
 
 # 2. Protect main.
 $wanted = $ruleset | ConvertFrom-Json
+$approval = $RequireApproval.IsPresent
 # Assigning first unrolls the list, which Windows PowerShell otherwise passes on as one object.
 $rulesets = Invoke-GitHub GET "repos/$Repository/rulesets?includes_parents=false&per_page=100"
 $existing = @($rulesets | Where-Object { $_.name -eq $wanted.name })
+if ($existing.Count -gt 0) {
+    $current = Invoke-GitHub GET "repos/$Repository/rulesets/$($existing[0].id)"
+    if (-not $PSBoundParameters.ContainsKey('RequireApproval')) {
+        $rule = $current.rules | Where-Object { $_.type -eq 'pull_request' }
+        $approval = [bool]($rule -and $rule.parameters.required_approving_review_count -gt 0)
+    }
+
+    # Keep required checks that something else added, because saving replaces the whole ruleset.
+    $listed = ($wanted.rules | Where-Object { $_.type -eq 'required_status_checks' }).parameters.required_status_checks
+    $live = $current.rules | Where-Object { $_.type -eq 'required_status_checks' }
+    if ($live) {
+        $last = '{ "context": "CodeQL (actions)", "integration_id": 15368 }'
+        foreach ($check in $live.parameters.required_status_checks) {
+            if ($listed.context -contains $check.context) { continue }
+            $ruleset = $ruleset.Replace($last, "$last, $($check | ConvertTo-Json -Compress)")
+            Write-Host "      Keeping the extra required check '$($check.context)'"
+        }
+    }
+}
+if ($approval) {
+    # Without this file on main, any account that can write could give the approval, including Claude's.
+    Invoke-GitHub GET "repos/$Repository/contents/.github/CODEOWNERS" | Out-Null
+    $ruleset = $ruleset.Replace('"required_approving_review_count": 0', '"required_approving_review_count": 1')
+    $ruleset = $ruleset.Replace('"require_code_owner_review": false', '"require_code_owner_review": true')
+}
 if ($existing.Count -gt 0) {
     $saved = Invoke-GitHub PUT "repos/$Repository/rulesets/$($existing[0].id)" $ruleset
 }
@@ -123,6 +154,10 @@ $saved = Invoke-GitHub GET "repos/$Repository/rulesets/$($saved.id)"
 $types = @($saved.rules | ForEach-Object { $_.type })
 $missing = @($wanted.rules | ForEach-Object { $_.type } | Where-Object { $types -notcontains $_ })
 Write-Result ($saved.enforcement -eq 'active' -and $missing.Count -eq 0) "Ruleset '$($wanted.name)' is active with every rule"
+$rule = $saved.rules | Where-Object { $_.type -eq 'pull_request' }
+$required = $rule.parameters.required_approving_review_count -eq 1 -and $rule.parameters.require_code_owner_review
+if ($approval) { Write-Result $required "A code owner's approval is required to merge" }
+else { Write-Host '      No approval is required to merge' }
 
 $security = $repo.security_and_analysis
 Write-Result ($security.secret_scanning.status -eq 'enabled') 'Secret scanning is on'
@@ -134,4 +169,5 @@ Write-Result ($alerts.Count -eq 0) "CodeQL has no open alerts (found $($alerts.C
 $alerts | ForEach-Object { Write-Host "      $($_.rule.description): $($_.html_url)" }
 
 if ($failed) { exit 1 }
+$global:LASTEXITCODE = 0
 Write-Host "Done. The guardrails are on for $Repository."
