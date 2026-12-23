@@ -6,6 +6,7 @@
 @inject NavigationManager Navigation
 @if (_caseStudy is not null)
 {
+    <SiteTitle Page="@_caseStudy.Title" />
     <h1>@_caseStudy.Title</h1>
     <p>@_caseStudy.Area</p>
     <p>@_caseStudy.Story</p>

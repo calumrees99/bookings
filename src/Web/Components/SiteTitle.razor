@@ -1,0 +1,11 @@
+@* The browser tab, bookmark and search result title: the page's own name, then whose website it is. *@
+<PageTitle>@(Page is null ? Settings.BusinessName : $"{Page} | {Settings.BusinessName}")</PageTitle>
+
+@code {
+    [CascadingParameter]
+    public required Infrastructure.BusinessSettings Settings { get; set; }
+
+    /// <summary>The page's own name. Leave it out on the home page, which is the business itself.</summary>
+    [Parameter]
+    public string? Page { get; set; }
+}
