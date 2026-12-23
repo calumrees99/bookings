@@ -4,30 +4,11 @@
 @inject IDriveTimes DriveTimes
 @inject FormLimit FormLimit
 @inject NavigationManager Navigation
-@* The questions about the job and the estimate (story S3). QuotePage shows this only after the safety questions are passed. *@
-@if (_priceList is null)
+@inject QuoteEstimates Estimates
+@inject TimeProvider Time
+@* The questions about the job (story S3). An estimate is saved and shown by PriceStep. QuotePage shows this only after the safety questions are passed. *@
+@if (_current is null)
 {
-}
-else if (_estimate is not null && _request is not null && _job is not null)
-{
-    <h1>Your estimate</h1>
-    <dl>
-        <dt>Job</dt>
-        <dd>@_job.Description</dd>
-        @if (JobAnswers.AsksUnits(_job))
-        {
-            <dt>How many</dt>
-            <dd>@_request.Units @_job.UnitName</dd>
-        }
-        <dt>Price</dt>
-        <dd>@Display.Pounds(_estimate.Low) to @Display.Pounds(_estimate.High)@(Settings.VatRegistered ? ", including VAT" : "")</dd>
-        <dt>Visit</dt>
-        <dd>About @Display.Duration(_estimate.Visit)</dd>
-    </dl>
-    <p><strong>Estimate. We agree the final price with you before work starts.</strong></p>
-    <h2>Choosing a time</h2>
-    <p>Choosing a time online is not ready yet. Please call us to book a visit.</p>
-    <p><PhoneLink Number="@Settings.Phone" /></p>
 }
 else if (_refusal is not null)
 {
@@ -44,7 +25,7 @@ else if (_job is null)
         <AntiforgeryToken />
         <fieldset>
             <legend>Choose the job that matches best.</legend>
-            @foreach (PricedJob job in _priceList.Jobs)
+            @foreach (PricedJob job in _current.List.Jobs)
             {
                 <p><label><input type="radio" name="Job" value="@job.Code" checked="@(job.Code == Chosen)"> @job.Description</label></p>
             }
@@ -84,11 +65,9 @@ else
 @code {
     private const string ChooseJob = "What job do you need? Choose one of the jobs.";
 
-    private PriceList? _priceList;
+    private PriceListVersion? _current;
     private PricedJob? _job;
     private IReadOnlyList<string> _problems = [];
-    private EstimateRequest? _request;
-    private Estimate? _estimate;
     private string? _refusal;
 
     [CascadingParameter]
@@ -121,8 +100,8 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        _priceList = await PriceLists.CurrentAsync(HttpContext.RequestAborted);
-        _job = _priceList.Jobs.FirstOrDefault(job => job.Code == Job);
+        _current = await PriceLists.CurrentVersionAsync(HttpContext.RequestAborted);
+        _job = _current.List.Jobs.FirstOrDefault(job => job.Code == Job);
         _problems = Job is not null && _job is null ? [ChooseJob] : [];
     }
 
@@ -130,7 +109,7 @@ else
 
     private void Choose()
     {
-        if (_priceList!.Jobs.FirstOrDefault(job => job.Code == Chosen) is { } chosen)
+        if (_current!.List.Jobs.FirstOrDefault(job => job.Code == Chosen) is { } chosen)
         {
             Navigation.NavigateTo(JobAddress(chosen));
             return;
@@ -163,9 +142,34 @@ else
             return;
         }
 
-        _request = answers.ToRequest(_job!, length, Settings.VatRegistered);
-        EstimateResult result = PriceEstimator.Work(_priceList!, _request);
-        _estimate = result.Estimate;
-        _refusal = result.Refusal is { } refusal ? RefusalReason.For(_job!, refusal) : null;
+        EstimateRequest request = answers.ToRequest(_job!, length, Settings.VatRegistered);
+        EstimateResult result = PriceEstimator.Work(_current!.List, request);
+        if (result.Estimate is not { } estimate)
+        {
+            _refusal = RefusalReason.For(_job!, result.Refusal!.Value);
+            return;
+        }
+
+        await Estimates.SaveAsync(HttpContext, Saved(request, Domain.Postcode.FromText(answers.Postcode)!, estimate), HttpContext.RequestAborted);
+        Navigation.NavigateTo(QuotePage.PriceAddress);
     }
+
+    private StoredEstimate Saved(EstimateRequest request, Domain.Postcode postcode, Estimate estimate) => new()
+    {
+        Id = Guid.NewGuid(),
+        JobCode = _job!.Code,
+        JobDescription = _job.Description,
+        UnitName = JobAnswers.AsksUnits(_job) ? _job.UnitName : null,
+        Units = request.Units,
+        InBathOrShowerRoom = request.InBathOrShowerRoom,
+        CeilingOver3Metres = request.CeilingOver3Metres,
+        PropertyAge = request.PropertyAge,
+        Postcode = postcode.ToString(),
+        LowPence = estimate.Low.Pence,
+        HighPence = estimate.High.Pence,
+        VisitMinutes = (int)estimate.Visit.TotalMinutes,
+        VatIncluded = request.VatRegistered,
+        PriceListVersion = _current!.Version,
+        MadeAt = Time.GetUtcNow(),
+    };
 }
