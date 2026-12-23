@@ -27,4 +27,10 @@ public static class Display
 
     /// <summary>Such as "09:30".</summary>
     public static string Time(TimeOnly time) => time.ToString("HH:mm", CultureInfo.InvariantCulture);
+
+    /// <summary>The UK time of day, such as "09:30".</summary>
+    public static string Time(DateTimeOffset instant) => Time(TimeOnly.FromDateTime(UkTime.FromUtc(instant).DateTime));
+
+    /// <summary>The UK day and time, such as "Monday 11 January at 09:30".</summary>
+    public static string When(DateTimeOffset instant) => $"{Day(UkTime.DateOf(instant))} at {Time(instant)}";
 }

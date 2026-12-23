@@ -15,12 +15,15 @@ builder.Services.AddDbContext<AppDbContext>(options => options.UseSqlServer(buil
 builder.Services.AddDataProtection().SetApplicationName("Bookings").PersistKeysToDbContext<AppDbContext>();
 builder.Services.AddRazorComponents();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddOptions<HoldOptions>().BindConfiguration(HoldOptions.Section).ValidateDataAnnotations().ValidateOnStart();
 builder.Services.AddSingleton<FormLimit>();
 builder.Services.AddScoped<IDriveTimes, PostcodeDriveTimes>();
 builder.Services.AddScoped<StoredPriceLists>();
 builder.Services.AddScoped<QuoteEstimates>();
 builder.Services.AddScoped<StoredDiary>();
 builder.Services.AddScoped<QuoteTimes>();
+builder.Services.AddScoped<StoredHolds>();
+builder.Services.AddScoped<QuoteHolds>();
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie();
 builder.Services.AddAuthorizationBuilder()
     .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
