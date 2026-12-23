@@ -1,5 +1,6 @@
 using Infrastructure;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.Options;
 
 namespace Web;
 
@@ -7,7 +8,12 @@ namespace Web;
 /// Sends the browser's booking request, and finds it again for the browser that sent it (story S5). The cookie holds
 /// only the booking's ID, signed so that only this website can make one. A reference never finds a booking.
 /// </summary>
-public sealed class QuoteBookings(StoredBookings bookings, QuoteHolds holds, IDataProtectionProvider protection, ILogger<QuoteBookings> logger)
+public sealed class QuoteBookings(
+    StoredBookings bookings,
+    QuoteHolds holds,
+    IOptions<BookingLimitOptions> limits,
+    IDataProtectionProvider protection,
+    ILogger<QuoteBookings> logger)
 {
     private const string CookieName = "quote-booking";
 
@@ -21,7 +27,9 @@ public sealed class QuoteBookings(StoredBookings bookings, QuoteHolds holds, IDa
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(estimate);
-        BookingResult result = await bookings.RequestAsync(estimate, holds.ReadId(context.Request), details, cancellationToken);
+        // The internet address is never logged. Behind a proxy it will be the proxy's, until hosting is set up.
+        BookingSender sender = new(context.Connection.RemoteIpAddress?.ToString() ?? "", limits.Value.ToLimits());
+        BookingResult result = await bookings.RequestAsync(estimate, holds.ReadId(context.Request), details, sender, cancellationToken);
         if (result.Booking is not { } booking)
         {
             Log.BookingRefused(logger, estimate.Id, result.Outcome);

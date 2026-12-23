@@ -76,6 +76,8 @@ else if (_lookup.State == EstimateState.OutOfDate)
 }
 
 @code {
+    private const string LimitedProblem = "We cannot take another request online at the moment. Please call us.";
+
     private const string TimeGoneProblem = "That time is no longer free, so your request was not sent. Please choose another time.";
 
     private EstimateLookup _lookup = EstimateLookup.None;
@@ -169,6 +171,15 @@ else if (_lookup.State == EstimateState.OutOfDate)
         if (outcome is BookingOutcome.Requested or BookingOutcome.AlreadyRequested)
         {
             Navigation.NavigateTo(QuotePage.SentAddress);
+            return;
+        }
+
+        if (outcome == BookingOutcome.Limited)
+        {
+            // The same answer for either limit, so that nobody can learn whether an email address is known. The hold stays.
+            HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+            _problems = [LimitedProblem];
+            _limited = true;
             return;
         }
 
