@@ -505,7 +505,7 @@ public sealed partial class QuoteBookingTests(RunningApp app) : IAsyncLifetime
         Assert.Equal(needed ? 0 : 1, await _database.Bookings.CountAsync(TestContext.Current.CancellationToken));
         if (needed)
         {
-            Assert.Contains($"{EarlyStartBox}> {EarlyStart.Wording}</label>", form, StringComparison.Ordinal);
+            Assert.Contains($"{EarlyStartBox} /> {EarlyStart.Wording}</label>", form, StringComparison.Ordinal);
             Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
             Assert.Contains(EarlyStartRefused, main, StringComparison.Ordinal);
         }
@@ -557,7 +557,7 @@ public sealed partial class QuoteBookingTests(RunningApp app) : IAsyncLifetime
         Assert.Contains(EarlyStartRefused, main, StringComparison.Ordinal);
         Assert.Contains("<h1>Your time is held</h1>", main, StringComparison.Ordinal);
         Assert.Contains(SendButton, main, StringComparison.Ordinal);
-        Assert.Contains($"{EarlyStartBox}> {EarlyStart.Wording}</label>", main, StringComparison.Ordinal);
+        Assert.Contains($"{EarlyStartBox} /> {EarlyStart.Wording}</label>", main, StringComparison.Ordinal);
         AssertKept(main, details);
         Assert.Equal((0, 0), (bookingsAfterRefusal, customersAfterRefusal));
         Assert.Contains(Sent, await ReadMainAsync(ticked), StringComparison.Ordinal);
