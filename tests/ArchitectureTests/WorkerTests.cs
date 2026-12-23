@@ -9,10 +9,19 @@ public sealed class WorkerTests : IDisposable
 {
     private const string Finished = """{"type":"result","subtype":"success","is_error":false,"num_turns":9,"result":"Needs a decision from @someone."}""";
 
+    private const string BuildAfter = "### What is needed, and why\n\n**Build after** #41, #42. Issue #43 is only related.\n\n";
+
     private const string OwnPullRequest = """[{"isCrossRepository":false,"state":"OPEN","closedAt":null,"mergeable":"MERGEABLE","headRefOid":"abc"}]""";
 
     private const string GitHub = """
         #!/usr/bin/env bash
+        issue() { # The reply for one issue, if the test wrote one, or else issue.json.
+          if [[ "$*" =~ issues/([0-9]+) && -f "$REPLIES/issue-${BASH_REMATCH[1]}.json" ]]; then
+            cat "$REPLIES/issue-${BASH_REMATCH[1]}.json"
+          else
+            cat "$REPLIES/issue.json"
+          fi
+        }
         case "$*" in
           *lastEditedAt*) cat "$REPLIES/edited.json" ;;
           *graphql*) [[ "$*" =~ number=([0-9]+) ]] && cat "$REPLIES/pulls-${BASH_REMATCH[1]}.json" ;;
@@ -21,8 +30,8 @@ public sealed class WorkerTests : IDisposable
           */check-runs*) cat "$REPLIES/checks.json" ;;
           */comments*) echo "$*" >>"$REPLIES/comments.txt" ;;
           *pulls\?*) cat "$REPLIES/open.txt" ;;
-          *--jq*) jq -r .body "$REPLIES/issue.json" ;;
-          *) cat "$REPLIES/issue.json" ;;
+          *--jq*) issue "$*" | jq -r .body ;;
+          *) issue "$*" ;;
         esac
         """;
 
@@ -212,6 +221,79 @@ public sealed class WorkerTests : IDisposable
         Assert.Contains("Needs a decision from @ someone.", Read("comments.txt"), StringComparison.Ordinal);
     }
 
+    // I57.1
+    [Theory]
+    [InlineData("open", null, "closed", "completed", "41")]
+    [InlineData("closed", "completed", "open", null, "42")]
+    public async Task EarlierIssueOpen_IsNotStartedOrCounted(string state41, string? reason41, string state42, string? reason42, string waitingFor)
+    {
+        WriteSpecification("owner", 1, null, BuildAfter);
+        WriteIssue(41, state41, reason41);
+        WriteIssue(42, state42, reason42);
+
+        string output = await LookAsync();
+
+        Assert.Equal(0, Runs);
+        Assert.Empty(Notes);
+        Assert.Contains($"Issue 12: waiting for issue #{waitingFor}", output, StringComparison.Ordinal);
+    }
+
+    // I57.2
+    [Fact]
+    public async Task EarlierIssuesCompleted_IsStarted()
+    {
+        WriteSpecification("owner", 1, null, BuildAfter);
+        WriteIssue(41, "closed", "completed");
+        WriteIssue(42, "closed", "completed");
+        WriteIssue(43, "open", null);
+
+        await LookAsync();
+
+        Assert.Equal(1, Runs);
+        Assert.Contains("Build issue #12", Read("prompts.txt"), StringComparison.Ordinal);
+    }
+
+    // I57.3
+    [Fact]
+    public async Task WaitingIssue_LetsALaterOneStart()
+    {
+        WriteIssues("""{"number":12,"assignees":[]}""", """{"number":13,"assignees":[]}""");
+        WritePullRequests(13, "[]", "[]");
+        WriteSpecification("owner", 1, null, BuildAfter, issue: 12);
+        WriteIssue(41, "open", null);
+
+        await LookAsync();
+
+        Assert.Equal(1, Runs);
+        Assert.Contains("Build issue #13", Read("prompts.txt"), StringComparison.Ordinal);
+        Assert.DoesNotContain("Build issue #12", Read("prompts.txt"), StringComparison.Ordinal);
+    }
+
+    // I57.4
+    [Fact]
+    public async Task EarlierIssueNotPlanned_StillWaits()
+    {
+        WriteSpecification("owner", 1, null, BuildAfter);
+        WriteIssue(41, "closed", "completed");
+        WriteIssue(42, "closed", "not_planned");
+
+        Assert.Contains("waiting for issue #42", await LookAsync(), StringComparison.Ordinal);
+        Assert.Equal(0, Runs);
+    }
+
+    // I57.5
+    [Fact]
+    public async Task OtherIssuesMentioned_WithoutABuildAfterLine_DoNotWait()
+    {
+        WriteSpecification("owner", 1, null, "This follows #41. We could **Build after** #42, but need not.\n\n");
+        WriteIssue(41, "open", null);
+        WriteIssue(42, "open", null);
+
+        await LookAsync();
+
+        Assert.Equal(1, Runs);
+    }
+
     private int Runs => Read("runs.txt").Count(character => character == '\n');
 
     private int Comments => Read("comments.txt").Split("The worker stopped").Length - 1;
@@ -256,10 +338,13 @@ public sealed class WorkerTests : IDisposable
         check_runs = new[] { new { id = 1, name = "Standards", status, conclusion, details_url = "https://example.test/log" } },
     }));
 
-    private void WriteSpecification(string actor, int approval, string? editedAt)
+    private void WriteIssue(int issue, string state, string? reason) =>
+        Write($"issue-{issue}.json", JsonSerializer.Serialize(new { state, state_reason = reason }));
+
+    private void WriteSpecification(string actor, int approval, string? editedAt, string before = "", int? issue = null)
     {
-        const string body = "### Acceptance criteria\n\n| S3.8 | Given an old quote, when the customer books, then they are asked to recalculate | High |";
-        Write("issue.json", JsonSerializer.Serialize(new
+        string body = before + "### Acceptance criteria\n\n| S3.8 | Given an old quote, when the customer books, then they are asked to recalculate | High |";
+        Write(issue is null ? "issue.json" : $"issue-{issue}.json", JsonSerializer.Serialize(new
         {
             state = "open",
             title = "a title from someone else",
