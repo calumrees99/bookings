@@ -1,0 +1,34 @@
+@page "/case-studies/{slug}"
+@attribute [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+@using Infrastructure
+@using Microsoft.EntityFrameworkCore
+@inject AppDbContext Database
+@inject NavigationManager Navigation
+@if (_caseStudy is not null)
+{
+    <h1>@_caseStudy.Title</h1>
+    <p>@_caseStudy.Area</p>
+    <p>@_caseStudy.Story</p>
+    <p><a href="/case-studies">See all our past work</a></p>
+}
+
+@code {
+    private CaseStudy? _caseStudy;
+
+    [CascadingParameter]
+    public required HttpContext HttpContext { get; set; }
+
+    [Parameter]
+    public required string Slug { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _caseStudy = await Database.CaseStudies
+            .AsNoTracking()
+            .SingleOrDefaultAsync(caseStudy => caseStudy.Slug == Slug && caseStudy.PublishedAt != null, HttpContext.RequestAborted);
+        if (_caseStudy is null)
+        {
+            Navigation.NotFound();
+        }
+    }
+}
