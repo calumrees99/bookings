@@ -1,0 +1,64 @@
+@using Infrastructure
+@using Microsoft.EntityFrameworkCore
+@inject AppDbContext Database
+@* Published case studies, newest first, each with its last photo, which shows the finished work. *@
+@if (_cards.Count == 0)
+{
+    <p>There are no case studies yet.</p>
+}
+else
+{
+    <ul class="cards">
+        @foreach (Card card in _cards)
+        {
+            <li>
+                @if (card.Photo is { } photo)
+                {
+                    <img src="/case-studies/@card.Slug/photos/@photo.Position" alt="@photo.Description" loading="lazy" width="800" height="500">
+                }
+                @if (UnderHeading)
+                {
+                    <h3><a href="/case-studies/@card.Slug">@card.Title</a></h3>
+                }
+                else
+                {
+                    <h2><a href="/case-studies/@card.Slug">@card.Title</a></h2>
+                }
+                <p>@card.Area</p>
+                <p>@card.Summary</p>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    private List<Card> _cards = [];
+
+    [CascadingParameter]
+    public required HttpContext HttpContext { get; set; }
+
+    /// <summary>The most to show. Leave it out to show them all.</summary>
+    [Parameter]
+    public int Most { get; set; } = int.MaxValue;
+
+    /// <summary>True when the cards sit under a second-level heading, so that heading levels are not skipped or repeated.</summary>
+    [Parameter]
+    public bool UnderHeading { get; set; }
+
+    protected override async Task OnInitializedAsync() =>
+        _cards = await Database.CaseStudies
+            .Where(caseStudy => caseStudy.PublishedAt != null)
+            .OrderByDescending(caseStudy => caseStudy.PublishedAt)
+            .Take(Most)
+            .Select(caseStudy => new Card(
+                caseStudy.Slug,
+                caseStudy.Title,
+                caseStudy.Area,
+                caseStudy.Summary,
+                caseStudy.Photos.OrderByDescending(photo => photo.Position).Select(photo => new Photo(photo.Position, photo.Description)).FirstOrDefault()))
+            .ToListAsync(HttpContext.RequestAborted);
+
+    private sealed record Card(string Slug, string Title, string Area, string Summary, Photo? Photo);
+
+    private sealed record Photo(int Position, string Description);
+}

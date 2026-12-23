@@ -1,0 +1,15 @@
+@* How far the customer is through the quote. A step is lit once it is reached. *@
+<ol class="wire" aria-label="Steps to book a visit">
+    @for (int i = 0; i < Names.Length; i++)
+    {
+        <li class="@(i <= Reached ? "lit" : null)" aria-current="@(i == Reached ? "step" : null)">@Names[i]</li>
+    }
+</ol>
+
+@code {
+    private static readonly string[] Names = ["Safety", "Job", "Estimate", "Time", "Details"];
+
+    /// <summary>The position of the current step, from 0. One past the end means that every step is done.</summary>
+    [Parameter, EditorRequired]
+    public required int Reached { get; set; }
+}
