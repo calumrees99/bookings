@@ -19,4 +19,7 @@ public enum BookingOutcome
     /// shown, so that nobody can learn whether an email address is known.
     /// </summary>
     Limited,
+
+    /// <summary>Nothing was saved, because the visit is soon enough to need the early-start box, which was not ticked. The hold is kept.</summary>
+    EarlyStartNeeded,
 }

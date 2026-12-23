@@ -6,6 +6,7 @@
 @inject QuoteTimes Times
 @inject FormLimit FormLimit
 @inject NavigationManager Navigation
+@inject TimeProvider Time
 @inject ILogger<DetailsStep> Logger
 @* The held time, where the customer gives their details and asks for the visit (story S5). QuotePage shows this only after the safety questions are passed. *@
 @if (_lookup.Estimate is { } estimate && (_hold is not null || _times is not null))
@@ -42,6 +43,10 @@
         <p>Postcode: <strong>@estimate.Postcode</strong>. This comes from your estimate. For a different postcode, <a href="@PriceStep.JobQuestions">get a new estimate</a>.</p>
         <p><label for="access">@RequestAnswers.AccessNotesLabel</label><br><textarea id="access" name="AccessNotes" rows="4" maxlength="@MessageText.MostCharacters">@AccessNotes</textarea></p>
         <p>You can cancel at any time before the visit starts, free of charge.</p>
+        @if (EarlyStartNeeded)
+        {
+            <p><label><input type="checkbox" name="EarlyStart" value="true" checked="@EarlyStart"> @Domain.EarlyStart.Wording</label></p>
+        }
         <p>Read our <a href="/privacy">privacy notice</a> and <a href="/booking-terms">booking terms</a>.</p>
         @if (_hold is not null)
         {
@@ -78,6 +83,9 @@ else if (_lookup.State == EstimateState.OutOfDate)
 @code {
     private const string LimitedProblem = "We cannot take another request online at the moment. Please call us.";
 
+    private const string EarlyStartProblem =
+        "Starting early: your visit is within your 14 days to cancel, so your request was not sent. To keep this time, tick the box to ask for the work to start early. Or choose a time more than 15 days away.";
+
     private const string TimeGoneProblem = "That time is no longer free, so your request was not sent. Please choose another time.";
 
     private EstimateLookup _lookup = EstimateLookup.None;
@@ -112,6 +120,10 @@ else if (_lookup.State == EstimateState.OutOfDate)
 
     [SupplyParameterFromForm(FormName = "request")]
     public string? AccessNotes { get; set; }
+
+    /// <summary>The early-start box, sent only when ticked.</summary>
+    [SupplyParameterFromForm(FormName = "request")]
+    public bool EarlyStart { get; set; }
 
     /// <summary>A new time chosen after the hold ended, such as "2027-03-29T07:00Z".</summary>
     [SupplyParameterFromForm(FormName = "request")]
@@ -150,8 +162,8 @@ else if (_lookup.State == EstimateState.OutOfDate)
             return;
         }
 
-        RequestAnswers answers = new() { Name = Name, Email = Email, Phone = Phone, Line1 = Line1, Line2 = Line2, Town = Town, AccessNotes = AccessNotes };
-        _problems = answers.Problems();
+        RequestAnswers answers = new() { Name = Name, Email = Email, Phone = Phone, Line1 = Line1, Line2 = Line2, Town = Town, AccessNotes = AccessNotes, EarlyStart = EarlyStart };
+        _problems = [.. answers.Problems(), .. EarlyStartNeeded && !EarlyStart ? [EarlyStartProblem] : Array.Empty<string>()];
         if (_problems.Count > 0)
         {
             HttpContext.Response.StatusCode = StatusCodes.Status400BadRequest;
@@ -183,11 +195,22 @@ else if (_lookup.State == EstimateState.OutOfDate)
             return;
         }
 
+        // The visit became soon enough to need the box while the form was open, such as at midnight. The hold is kept.
+        if (outcome == BookingOutcome.EarlyStartNeeded)
+        {
+            HttpContext.Response.StatusCode = StatusCodes.Status400BadRequest;
+            _problems = [EarlyStartProblem];
+            return;
+        }
+
         HttpContext.Response.StatusCode = StatusCodes.Status409Conflict;
         _problems = [outcome == BookingOutcome.HoldEnded ? HoldEndedProblem : TimeGoneProblem];
         _hold = null;
         await FindTimesAsync(estimate);
     }
+
+    /// <summary>Whether the held time is 15 days or fewer away, so that the early-start box must be ticked (story S5).</summary>
+    private bool EarlyStartNeeded => _hold is { } hold && Domain.EarlyStart.IsNeeded(hold.StartsAt, Time.GetUtcNow());
 
     private static string HoldEndedProblem =>
         $"The hold on your time has ended, so your request was not sent. Times are held for {HoldExpiry.Lifetime.TotalMinutes} minutes. Choose a time again.";

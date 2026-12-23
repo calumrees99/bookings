@@ -9,6 +9,8 @@ namespace Infrastructure;
 /// </summary>
 public sealed class StoredBooking
 {
+    public const int EarlyStartWordingMostCharacters = 1000;
+
     public Guid Id { get; init; }
 
     /// <summary>See <see cref="BookingReference"/>. No two bookings share one.</summary>
@@ -42,4 +44,11 @@ public sealed class StoredBooking
 
     /// <summary>See <see cref="AnswerDeadline"/>.</summary>
     public required DateTimeOffset AnswerBy { get; init; }
+
+    /// <summary>When the customer ticked the box to start within the 14 days to cancel. Null when the box was not needed.</summary>
+    public DateTimeOffset? EarlyStartAgreedAt { get; init; }
+
+    /// <summary>The exact words shown beside that box, so that a later change of <see cref="EarlyStart.Wording"/> never alters what was agreed.</summary>
+    [MaxLength(EarlyStartWordingMostCharacters)]
+    public string? EarlyStartWording { get; init; }
 }

@@ -46,7 +46,14 @@ public sealed class StoredBookings(AppDbContext database, StoredDiary diary, Sto
             return new BookingResult(BookingOutcome.TimeGone, null);
         }
 
-        StoredBooking booking = await AddAsync(estimate, hold, details, cancellationToken);
+        DateTimeOffset now = time.GetUtcNow();
+        bool earlyStart = EarlyStart.IsNeeded(hold.StartsAt, now);
+        if (earlyStart && !details.EarlyStartTicked)
+        {
+            return new BookingResult(BookingOutcome.EarlyStartNeeded, null);
+        }
+
+        StoredBooking booking = await AddAsync(estimate, hold, details, now, earlyStart, cancellationToken);
         await database.Holds.Where(row => row.Id == hold.Id).ExecuteDeleteAsync(cancellationToken);
         database.Senders.Add(new StoredSender { Id = Guid.NewGuid(), InternetAddress = sender.InternetAddress, SentAt = booking.RequestedAt });
         await database.SaveChangesAsync(cancellationToken);
@@ -84,10 +91,13 @@ public sealed class StoredBookings(AppDbContext database, StoredDiary diary, Sto
     private async Task<StoredBooking?> FindForEstimateAsync(Guid estimateId, CancellationToken cancellationToken) =>
         await database.Bookings.AsNoTracking().SingleOrDefaultAsync(booking => booking.EstimateId == estimateId, cancellationToken);
 
-    /// <summary>Adds the booking and what it needs to the database context, without saving.</summary>
-    private async Task<StoredBooking> AddAsync(StoredEstimate estimate, StoredHold hold, BookingDetails details, CancellationToken cancellationToken)
+    /// <summary>
+    /// Adds the booking and what it needs to the database context, without saving. The early-start tick is stored only
+    /// when <paramref name="earlyStart"/> says the box was needed, whatever the browser sent.
+    /// </summary>
+    private async Task<StoredBooking> AddAsync(
+        StoredEstimate estimate, StoredHold hold, BookingDetails details, DateTimeOffset now, bool earlyStart, CancellationToken cancellationToken)
     {
-        DateTimeOffset now = time.GetUtcNow();
         StoredCustomer customer = await FindOrAddCustomerAsync(details, now, cancellationToken);
         StoredAddress address = new()
         {
@@ -113,6 +123,8 @@ public sealed class StoredBookings(AppDbContext database, StoredDiary diary, Sto
             AccessNotes = details.AccessNotes?.Value,
             RequestedAt = now,
             AnswerBy = AnswerDeadline.For(now),
+            EarlyStartAgreedAt = earlyStart ? now : null,
+            EarlyStartWording = earlyStart ? EarlyStart.Wording : null,
         };
         database.Addresses.Add(address);
         database.Bookings.Add(booking);

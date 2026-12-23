@@ -269,7 +269,10 @@ public sealed partial class QuoteLimitTests(RunningApp app) : IAsyncLifetime
 
     private string Email(string name) => $"{name}.{_marker}@example.com";
 
-    /// <summary>Valid details, invented for each test, the same apart from the email address.</summary>
+    /// <summary>
+    /// Valid details, invented for each test, the same apart from the email address. Every visit is within 15 days, so the
+    /// early-start box is ticked.
+    /// </summary>
     private static Dictionary<string, string> Details(string email) => new()
     {
         ["Name"] = "Testname Example",
@@ -279,6 +282,7 @@ public sealed partial class QuoteLimitTests(RunningApp app) : IAsyncLifetime
         ["Line2"] = "",
         ["Town"] = "Exampletown",
         ["AccessNotes"] = "Side gate",
+        ["EarlyStart"] = "true",
     };
 
     private async Task DeleteBookingsAsync()

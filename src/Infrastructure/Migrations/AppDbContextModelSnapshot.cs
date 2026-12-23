@@ -332,6 +332,13 @@ namespace Infrastructure.Migrations
                     b.Property<Guid>("CustomerId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTimeOffset?>("EarlyStartAgreedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("EarlyStartWording")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
                     b.Property<DateTimeOffset>("EndsAt")
                         .HasColumnType("datetimeoffset");
 
@@ -380,6 +387,8 @@ namespace Infrastructure.Migrations
 
                     b.ToTable("Bookings", t =>
                         {
+                            t.HasCheckConstraint("CK_Bookings_EarlyStart", "([EarlyStartAgreedAt] IS NULL AND [EarlyStartWording] IS NULL) OR ([EarlyStartAgreedAt] IS NOT NULL AND [EarlyStartWording] IS NOT NULL)");
+
                             t.HasCheckConstraint("CK_Bookings_EndsAfterStart", "[EndsAt] > [StartsAt]");
                         });
                 });
