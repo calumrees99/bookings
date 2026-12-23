@@ -11,19 +11,6 @@
       "Bash(terraform state *)",
       "Read(**/*.tfstate)",
       "Read(**/.env)"
-    ],
-    "ask": [
-      "Edit(/.claude/**)",
-      "Edit(/.editorconfig)",
-      "Edit(/.checkov.yaml)",
-      "Edit(/.tflint.hcl)",
-      "Edit(/.github/workflows/**)",
-      "Edit(/BannedSymbols.txt)",
-      "Edit(/CodeMetricsConfig.txt)",
-      "Edit(/Directory.Build.props)",
-      "Edit(/infra/allowed-resource-types.txt)",
-      "Edit(/scripts/**)",
-      "Edit(/tests/ArchitectureTests/**)"
     ]
   }
 }
