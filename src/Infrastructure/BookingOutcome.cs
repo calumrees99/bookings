@@ -13,4 +13,7 @@ public enum BookingOutcome
 
     /// <summary>Nothing was saved, because the time now breaks a free time rule.</summary>
     TimeGone,
+
+    /// <summary>Nothing was saved, because the visit is soon enough to need the early-start box, which was not ticked. The hold is kept.</summary>
+    EarlyStartNeeded,
 }

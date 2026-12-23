@@ -23,13 +23,15 @@ public sealed partial class QuoteBookingTests(RunningApp app) : IAsyncLifetime
     private const string HoldEnded = "The hold on your time has ended";
     private const string TimeGone = "That time is no longer free";
     private const string PhoneLink = "<a href=\"tel:07700900000\">Call 07700 900000</a>";
+    private const string EarlyStartBox = "<input type=\"checkbox\" name=\"EarlyStart\" value=\"true\"";
+    private const string EarlyStartRefused = "Starting early: your visit is within your 14 days to cancel, so your request was not sent.";
 
     // Monday 11 January 2027 is the first day with free times. The UK is on GMT then, so UK and UTC times are the same.
     private const string Monday9 = "2027-01-11T09:00Z";
     private const string Monday11 = "2027-01-11T11:00Z";
     private const string Monday14 = "2027-01-11T14:00Z";
 
-    // Thursday 7 January 2027, 10:00:00 in the UK.
+    // Thursday 7 January 2027, 10:00:00 in the UK, 4 days before Monday 11 January.
     private static readonly DateTimeOffset Start = new(2027, 1, 7, 10, 0, 0, TimeSpan.Zero);
 
     private readonly AppDbContext _database = app.OpenDatabase("QuoteBookingTests");
@@ -483,6 +485,129 @@ public sealed partial class QuoteBookingTests(RunningApp app) : IAsyncLifetime
         Assert.Equal(0, await _database.Customers.CountAsync(TestContext.Current.CancellationToken));
     }
 
+    // S5.7. Sunday 27 December 2026 is 15 days before Monday 11 January, and Saturday 26 December is 16 days before.
+    [Theory]
+    [InlineData(15, true)]
+    [InlineData(16, false)]
+    public async Task EarlyStartBox_IsShownUntickedAndRefusesAnUntickedRequest_OnlyFor15DaysOrFewer(int daysBeforeTheVisit, bool needed)
+    {
+        _time.Now = DaysBeforeMonday(daysBeforeTheVisit);
+        await using WebApplicationFactory<Program> factory = CreateFactory();
+        Customer customer = await HoldAsync(factory, Monday9);
+        Dictionary<string, string> unticked = Details();
+        unticked.Remove("EarlyStart");
+
+        string form = await customer.ReadAsync(DetailsStep);
+        using HttpResponseMessage response = await customer.SendAsync(unticked);
+        string main = await ReadMainAsync(response);
+
+        Assert.Equal(needed, form.Contains(EarlyStartBox, StringComparison.Ordinal));
+        Assert.Equal(needed ? 0 : 1, await _database.Bookings.CountAsync(TestContext.Current.CancellationToken));
+        if (needed)
+        {
+            Assert.Contains($"{EarlyStartBox}> {EarlyStart.Wording}</label>", form, StringComparison.Ordinal);
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            Assert.Contains(EarlyStartRefused, main, StringComparison.Ordinal);
+        }
+        else
+        {
+            Assert.Contains(Sent, main, StringComparison.Ordinal);
+        }
+    }
+
+    // I53.1. The tick is a few minutes after the hold, so its time is the time it was sent.
+    [Fact]
+    public async Task EarlyStartTicked_StoresTheTickItsTimeInUtcAndTheExactWording()
+    {
+        await using WebApplicationFactory<Program> factory = CreateFactory();
+        Customer customer = await HoldAsync(factory, Monday9);
+        _time.Now += TimeSpan.FromMinutes(3);
+
+        using HttpResponseMessage response = await customer.SendAsync(Details());
+
+        StoredBooking booking = await _database.Bookings.SingleAsync(TestContext.Current.CancellationToken);
+        Assert.Contains(Sent, await ReadMainAsync(response), StringComparison.Ordinal);
+        Assert.Equal(Start.AddMinutes(3), booking.EarlyStartAgreedAt);
+        Assert.Equal(TimeSpan.Zero, booking.EarlyStartAgreedAt!.Value.Offset);
+        Assert.Equal(EarlyStart.Wording, booking.EarlyStartWording);
+    }
+
+    // I53.2. The box is left out, or sent as not ticked, by a form made without the page.
+    [Theory]
+    [InlineData(null)]
+    [InlineData("false")]
+    public async Task EarlyStartNeeded_SentDirectlyWithoutIt_BooksNothing_AndKeepsTheHoldAndDetails(string? earlyStart)
+    {
+        await using WebApplicationFactory<Program> factory = CreateFactory();
+        Customer customer = await HoldAsync(factory, Monday9);
+        Dictionary<string, string> details = Details();
+        details.Remove("EarlyStart");
+        if (earlyStart is not null)
+        {
+            details["EarlyStart"] = earlyStart;
+        }
+
+        using HttpResponseMessage refused = await customer.SendAsync(details);
+        string main = await ReadMainAsync(refused);
+        int bookingsAfterRefusal = await _database.Bookings.CountAsync(TestContext.Current.CancellationToken);
+        int customersAfterRefusal = await _database.Customers.CountAsync(TestContext.Current.CancellationToken);
+        using HttpResponseMessage ticked = await customer.SendAsync(Details());
+
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Contains(EarlyStartRefused, main, StringComparison.Ordinal);
+        Assert.Contains("<h1>Your time is held</h1>", main, StringComparison.Ordinal);
+        Assert.Contains(SendButton, main, StringComparison.Ordinal);
+        Assert.Contains($"{EarlyStartBox}> {EarlyStart.Wording}</label>", main, StringComparison.Ordinal);
+        AssertKept(main, details);
+        Assert.Equal((0, 0), (bookingsAfterRefusal, customersAfterRefusal));
+        Assert.Contains(Sent, await ReadMainAsync(ticked), StringComparison.Ordinal);
+        Assert.Equal(Utc(Monday9), (await _database.Bookings.SingleAsync(TestContext.Current.CancellationToken)).StartsAt);
+    }
+
+    // I53.2. The database step decides by itself too, so a page that forgot to ask could not book without the tick.
+    [Fact]
+    public async Task EarlyStartNeeded_AndNotTicked_IsRefusedByTheBookingStore_WhichKeepsTheHold()
+    {
+        await using WebApplicationFactory<Program> factory = CreateFactory();
+        await HoldAsync(factory, Monday9);
+        StoredEstimate estimate = await _database.Estimates.AsNoTracking().SingleAsync(TestContext.Current.CancellationToken);
+        StoredHold hold = await _database.Holds.AsNoTracking().SingleAsync(TestContext.Current.CancellationToken);
+        BookingDetails details = new(
+            PersonName.FromText("Testname Store")!,
+            EmailAddress.FromText($"{_marker}@example.com")!,
+            PhoneNumber.FromText("07700 900123")!,
+            AddressLine.FromText("1 Example Road")!,
+            null,
+            AddressLine.FromText("Exampletown")!,
+            null,
+            EarlyStartTicked: false);
+        await using AsyncServiceScope scope = factory.Services.CreateAsyncScope();
+
+        BookingResult result = await scope.ServiceProvider.GetRequiredService<StoredBookings>()
+            .RequestAsync(estimate, hold.Id, details, TestContext.Current.CancellationToken);
+
+        Assert.Equal(new BookingResult(BookingOutcome.EarlyStartNeeded, null), result);
+        Assert.Equal(0, await _database.Bookings.CountAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(hold.Id, (await _database.Holds.SingleAsync(TestContext.Current.CancellationToken)).Id);
+    }
+
+    // I53.4. A browser that sends the box ticked anyway stores no tick.
+    [Fact]
+    public async Task Visit16DaysAway_SentWithTheBoxTicked_StoresNoEarlyStartTick()
+    {
+        _time.Now = DaysBeforeMonday(16);
+        await using WebApplicationFactory<Program> factory = CreateFactory();
+        Customer customer = await HoldAsync(factory, Monday9);
+
+        using HttpResponseMessage response = await customer.SendAsync(Details());
+
+        StoredBooking booking = await _database.Bookings.SingleAsync(TestContext.Current.CancellationToken);
+        Assert.Contains(Sent, await ReadMainAsync(response), StringComparison.Ordinal);
+        Assert.Equal("true", Details()["EarlyStart"]);
+        Assert.Null(booking.EarlyStartAgreedAt);
+        Assert.Null(booking.EarlyStartWording);
+    }
+
     // Public forms have rate limits: the 31st request in a minute from one address is refused with the phone number.
     [Fact]
     public async Task Requests_After30InAMinute_AreRefusedWithThePhoneNumber()
@@ -503,6 +628,9 @@ public sealed partial class QuoteBookingTests(RunningApp app) : IAsyncLifetime
         Assert.Contains(PhoneLink, main, StringComparison.Ordinal);
         Assert.Equal(1, await _database.Bookings.CountAsync(TestContext.Current.CancellationToken));
     }
+
+    /// <summary>10:00 in the UK, which is on GMT then, this many UK dates before Monday 11 January 2027.</summary>
+    private static DateTimeOffset DaysBeforeMonday(int days) => new DateTimeOffset(2027, 1, 11, 10, 0, 0, TimeSpan.Zero).AddDays(-days);
 
     private static DateTimeOffset Utc(string start) =>
         DateTimeOffset.ParseExact(start, "yyyy-MM-dd'T'HH:mm'Z'", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal);
@@ -526,7 +654,7 @@ public sealed partial class QuoteBookingTests(RunningApp app) : IAsyncLifetime
     private static void AssertKept(string main, Dictionary<string, string> details)
     {
         // An empty box has no value to keep.
-        foreach ((string field, string value) in details.Where(detail => detail.Key is not "AccessNotes" and not "Start" && detail.Value.Length > 0))
+        foreach ((string field, string value) in details.Where(detail => detail.Key is not "AccessNotes" and not "Start" and not "EarlyStart" && detail.Value.Length > 0))
         {
             Assert.Contains($"name=\"{field}\"", main, StringComparison.Ordinal);
             Assert.Contains($"value=\"{value}\"", main, StringComparison.Ordinal);
@@ -583,7 +711,10 @@ public sealed partial class QuoteBookingTests(RunningApp app) : IAsyncLifetime
     [GeneratedRegex("<li><strong>")]
     private static partial Regex ProblemItem();
 
-    /// <summary>Valid details, invented for each test. The email and access notes hold the marker that finds them in the logs.</summary>
+    /// <summary>
+    /// Valid details, invented for each test. The email and access notes hold the marker that finds them in the logs.
+    /// The early-start box is ticked, because Monday 11 January is 4 days after <see cref="Start"/>.
+    /// </summary>
     private Dictionary<string, string> Details() => new()
     {
         ["Name"] = "Testname O'Example-Person",
@@ -593,6 +724,7 @@ public sealed partial class QuoteBookingTests(RunningApp app) : IAsyncLifetime
         ["Line2"] = "",
         ["Town"] = "Exampletown",
         ["AccessNotes"] = $"Side gate {_marker}",
+        ["EarlyStart"] = "true",
     };
 
     private async Task DeleteBookingsAsync()

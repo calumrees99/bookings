@@ -2,7 +2,10 @@ using Domain;
 
 namespace Infrastructure;
 
-/// <summary>The details a customer gives to ask for a visit, each already checked by its Domain type.</summary>
+/// <summary>
+/// The details a customer gives to ask for a visit, each already checked by its Domain type.
+/// <paramref name="EarlyStartTicked"/> is what the browser sent: <see cref="StoredBookings"/> decides whether it is needed.
+/// </summary>
 public sealed record BookingDetails(
     PersonName Name,
     EmailAddress Email,
@@ -10,4 +13,5 @@ public sealed record BookingDetails(
     AddressLine Line1,
     AddressLine? Line2,
     AddressLine Town,
-    MessageText? AccessNotes);
+    MessageText? AccessNotes,
+    bool EarlyStartTicked);
