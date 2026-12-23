@@ -13,6 +13,9 @@ public sealed partial record EmailAddress
 
     public string Value { get; }
 
+    /// <summary>The same for every way of writing the address in capitals, so that a customer is found again.</summary>
+    public string Key => Value.ToLowerInvariant();
+
     /// <summary>Spaces at either end are dropped. Null for anything but one address with a dotted domain.</summary>
     public static EmailAddress? FromText(string? text)
     {

@@ -55,6 +55,11 @@ public sealed class EmailAddressTests
     [Fact]
     public void ToString_IsTheAddress() => Assert.Equal("a@example.com", EmailAddress.FromText("a@example.com")!.ToString());
 
+    // I51.3
+    [Fact]
+    public void Key_IsTheSameWhateverTheCapitalsAndOuterSpaces() =>
+        Assert.Equal(EmailAddress.FromText("name@example.com")!.Key, EmailAddress.FromText("  Name@EXAMPLE.com ")!.Key);
+
     // A 64-character local part and a domain of labels up to 63 characters, making the length given.
     private static string Address(int length)
     {

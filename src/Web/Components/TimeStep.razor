@@ -41,16 +41,7 @@
             {
                 <p>There are no free times this week.</p>
             }
-            @foreach (FreeDay day in week.Days)
-            {
-                <h3>@Display.Day(day.Date)</h3>
-                <ul class="times">
-                    @foreach (TimeOnly start in day.Starts)
-                    {
-                        <li><button type="submit" name="Start" value="@QuoteTimes.StartValue(day.Date, start)" aria-label="@($"{Display.Day(day.Date)} at {Display.Time(start)}")">@Display.Time(start)</button></li>
-                    }
-                </ul>
-            }
+            <TimeButtons Week="@week" />
         }
         else
         {
@@ -117,7 +108,7 @@ else if (_lookup.State == EstimateState.OutOfDate)
             return;
         }
 
-        if (QuoteTimes.ParseStart(Start) is { } start && await Holds.HoldAsync(HttpContext, estimate, start, HttpContext.RequestAborted))
+        if (QuoteTimes.ParseStart(Start) is { } start && await Holds.HoldAsync(HttpContext, estimate, start, HttpContext.RequestAborted) is not null)
         {
             Navigation.NavigateTo(QuotePage.DetailsAddress);
             return;

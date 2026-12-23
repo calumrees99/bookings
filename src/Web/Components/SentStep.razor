@@ -1,0 +1,34 @@
+@inject QuoteBookings Bookings
+@* The request this browser sent (story S5). It is found only from the browser's own signed cookie, never from the address. *@
+@if (_booking is { } booking)
+{
+    <h1>Your request has been sent</h1>
+    <dl>
+        <dt>Reference</dt>
+        <dd>@booking.Reference</dd>
+        <dt>Time</dt>
+        <dd>@Display.When(booking.StartsAt), UK time</dd>
+    </dl>
+    <p><strong>This visit is not confirmed yet. The electrician will answer by @Display.When(booking.AnswerBy), UK time.</strong></p>
+    <p>Keep your reference to talk to us about this request.</p>
+    <p><PhoneLink Number="@Settings.Phone" /></p>
+}
+else
+{
+    <h1>No request found</h1>
+    <p>This browser has not sent a booking request.</p>
+    <p><a href="@PriceStep.JobQuestions">Get an estimate</a> to book a visit, or <PhoneLink Number="@Settings.Phone" />.</p>
+}
+
+@code {
+    private Infrastructure.StoredBooking? _booking;
+
+    [CascadingParameter]
+    public required HttpContext HttpContext { get; set; }
+
+    [CascadingParameter]
+    public required Infrastructure.BusinessSettings Settings { get; set; }
+
+    protected override async Task OnInitializedAsync() =>
+        _booking = await Bookings.FindSentAsync(HttpContext, HttpContext.RequestAborted);
+}

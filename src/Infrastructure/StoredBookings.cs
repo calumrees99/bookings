@@ -1,0 +1,120 @@
+using Domain;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+
+namespace Infrastructure;
+
+/// <summary>
+/// Turns a live hold into a requested booking (story S5). The checks and the save are one step in the database, under
+/// the diary lock that <see cref="StoredDiary"/> describes, and save the booking, its customer, address and first
+/// history entry together or not at all.
+/// </summary>
+public sealed class StoredBookings(AppDbContext database, StoredDiary diary, StoredHolds holds, TimeProvider time)
+{
+    public const string RequestedChange = "Requested";
+
+    /// <summary>
+    /// Books the time that <paramref name="holdId"/> keeps for the estimate, and uses the hold up. When the estimate
+    /// already made a booking, that one is given again and nothing changes.
+    /// </summary>
+    public async Task<BookingResult> RequestAsync(StoredEstimate estimate, Guid? holdId, BookingDetails details, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(estimate);
+        ArgumentNullException.ThrowIfNull(details);
+        await using IDbContextTransaction transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await diary.LockAsync(cancellationToken);
+        if (await FindForEstimateAsync(estimate.Id, cancellationToken) is { } earlier)
+        {
+            return new BookingResult(BookingOutcome.AlreadyRequested, earlier);
+        }
+
+        StoredHold? hold = holdId is { } id ? await holds.FindLiveAsync(id, estimate.Id, cancellationToken) : null;
+        if (hold is null)
+        {
+            return new BookingResult(BookingOutcome.HoldEnded, null);
+        }
+
+        if (!await diary.IsFreeForRequestAsync(estimate, hold.StartsAt, cancellationToken))
+        {
+            return new BookingResult(BookingOutcome.TimeGone, null);
+        }
+
+        StoredBooking booking = await AddAsync(estimate, hold, details, cancellationToken);
+        await database.Holds.Where(row => row.Id == hold.Id).ExecuteDeleteAsync(cancellationToken);
+        await database.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return new BookingResult(BookingOutcome.Requested, booking);
+    }
+
+    /// <summary>The booking with this ID. Only for an ID that the caller has shown it owns.</summary>
+    public async Task<StoredBooking?> FindAsync(Guid id, CancellationToken cancellationToken) =>
+        await database.Bookings.AsNoTracking().SingleOrDefaultAsync(booking => booking.Id == id, cancellationToken);
+
+    private async Task<StoredBooking?> FindForEstimateAsync(Guid estimateId, CancellationToken cancellationToken) =>
+        await database.Bookings.AsNoTracking().SingleOrDefaultAsync(booking => booking.EstimateId == estimateId, cancellationToken);
+
+    /// <summary>Adds the booking and what it needs to the database context, without saving.</summary>
+    private async Task<StoredBooking> AddAsync(StoredEstimate estimate, StoredHold hold, BookingDetails details, CancellationToken cancellationToken)
+    {
+        DateTimeOffset now = time.GetUtcNow();
+        StoredCustomer customer = await FindOrAddCustomerAsync(details, now, cancellationToken);
+        StoredAddress address = new()
+        {
+            Id = Guid.NewGuid(),
+            CustomerId = customer.Id,
+            Line1 = details.Line1.Value,
+            Line2 = details.Line2?.Value,
+            Town = details.Town.Value,
+            Postcode = estimate.Postcode,
+        };
+        StoredBooking booking = new()
+        {
+            Id = Guid.NewGuid(),
+            Reference = BookingReference.New(),
+            State = BookingState.Requested,
+            EstimateId = estimate.Id,
+            CustomerId = customer.Id,
+            AddressId = address.Id,
+            StartsAt = hold.StartsAt,
+            EndsAt = hold.EndsAt,
+            Name = details.Name.Value,
+            Phone = details.Phone.Value,
+            AccessNotes = details.AccessNotes?.Value,
+            RequestedAt = now,
+            AnswerBy = AnswerDeadline.For(now),
+        };
+        database.Addresses.Add(address);
+        database.Bookings.Add(booking);
+        database.BookingChanges.Add(new StoredBookingChange
+        {
+            Id = Guid.NewGuid(),
+            BookingId = booking.Id,
+            Change = RequestedChange,
+            ChangedBy = StoredBookingChange.ByCustomer,
+            ChangedAt = now,
+        });
+        return booking;
+    }
+
+    /// <summary>A known email joins its customer, whose name and phone stay as they were.</summary>
+    private async Task<StoredCustomer> FindOrAddCustomerAsync(BookingDetails details, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        string key = details.Email.Key;
+        if (await database.Customers.SingleOrDefaultAsync(customer => customer.EmailKey == key, cancellationToken) is { } known)
+        {
+            return known;
+        }
+
+        StoredCustomer added = new()
+        {
+            Id = Guid.NewGuid(),
+            Name = details.Name.Value,
+            Email = details.Email.Value,
+            EmailKey = key,
+            Phone = details.Phone.Value,
+            CreatedAt = now,
+        };
+        database.Customers.Add(added);
+        return added;
+    }
+}

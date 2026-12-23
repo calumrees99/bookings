@@ -25,4 +25,16 @@ internal static partial class Log
 
     [LoggerMessage(EventId = 8, Level = LogLevel.Information, Message = "Hold not made for estimate {EstimateId}, because its internet address sent too many")]
     public static partial void HoldLimited(ILogger logger, Guid estimateId);
+
+    [LoggerMessage(EventId = 9, Level = LogLevel.Information, Message = "Booking {BookingId} requested for estimate {EstimateId}")]
+    public static partial void BookingRequested(ILogger logger, Guid bookingId, Guid estimateId);
+
+    [LoggerMessage(EventId = 10, Level = LogLevel.Information, Message = "Booking {BookingId} shown again, because estimate {EstimateId} already made it")]
+    public static partial void BookingRepeated(ILogger logger, Guid bookingId, Guid estimateId);
+
+    [LoggerMessage(EventId = 11, Level = LogLevel.Information, Message = "Booking not made for estimate {EstimateId}, because {Outcome}")]
+    public static partial void BookingRefused(ILogger logger, Guid estimateId, Infrastructure.BookingOutcome outcome);
+
+    [LoggerMessage(EventId = 12, Level = LogLevel.Information, Message = "Booking not made for estimate {EstimateId}, because its internet address sent too many")]
+    public static partial void BookingLimited(ILogger logger, Guid estimateId);
 }
