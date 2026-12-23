@@ -27,4 +27,6 @@ public sealed class CaseStudy
 
     /// <summary>Empty while the case study is a draft.</summary>
     public DateTimeOffset? PublishedAt { get; set; }
+
+    public ICollection<CaseStudyPhoto> Photos { get; } = [];
 }

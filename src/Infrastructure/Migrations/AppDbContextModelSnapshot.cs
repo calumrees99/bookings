@@ -90,6 +90,59 @@ namespace Infrastructure.Migrations
 
                     b.ToTable("CaseStudies");
                 });
+
+            modelBuilder.Entity("Infrastructure.CaseStudyPhoto", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CaseStudyId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CaseStudyId", "Position")
+                        .IsUnique();
+
+                    b.ToTable("CaseStudyPhotos", t =>
+                        {
+                            t.HasCheckConstraint("CK_CaseStudyPhotos_Description", "TRIM([Description]) <> ''");
+                        });
+                });
+
+            modelBuilder.Entity("Infrastructure.CaseStudyPhoto", b =>
+                {
+                    b.HasOne("Infrastructure.CaseStudy", null)
+                        .WithMany("Photos")
+                        .HasForeignKey("CaseStudyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Infrastructure.CaseStudy", b =>
+                {
+                    b.Navigation("Photos");
+                });
 #pragma warning restore 612, 618
         }
     }

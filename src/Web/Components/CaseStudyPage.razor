@@ -9,11 +9,16 @@
     <h1>@_caseStudy.Title</h1>
     <p>@_caseStudy.Area</p>
     <p>@_caseStudy.Story</p>
+    @foreach (Photo photo in _photos)
+    {
+        <p><img src="/case-studies/@_caseStudy.Slug/photos/@photo.Position" alt="@photo.Description"></p>
+    }
     <p><a href="/case-studies">See all our past work</a></p>
 }
 
 @code {
     private CaseStudy? _caseStudy;
+    private List<Photo> _photos = [];
 
     [CascadingParameter]
     public required HttpContext HttpContext { get; set; }
@@ -29,6 +34,16 @@
         if (_caseStudy is null)
         {
             Navigation.NotFound();
+            return;
         }
+
+        _photos = await Database.CaseStudyPhotos
+            .Where(photo => photo.CaseStudyId == _caseStudy.Id)
+            .OrderBy(photo => photo.Position)
+            .Select(photo => new Photo(photo.Position, photo.Description))
+            .ToListAsync(HttpContext.RequestAborted);
     }
+
+    /// <summary>What the page needs. The browser fetches the picture itself from its own address.</summary>
+    private sealed record Photo(int Position, string Description);
 }

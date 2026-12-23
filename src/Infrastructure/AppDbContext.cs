@@ -8,9 +8,13 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
     public DbSet<CaseStudy> CaseStudies => Set<CaseStudy>();
 
+    public DbSet<CaseStudyPhoto> CaseStudyPhotos => Set<CaseStudyPhoto>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
         modelBuilder.Entity<BusinessSettings>().HasData(new BusinessSettings { Id = 1, BusinessName = "Example Electrical" });
+        modelBuilder.Entity<CaseStudyPhoto>().ToTable(
+            table => table.HasCheckConstraint("CK_CaseStudyPhotos_Description", "TRIM([Description]) <> ''"));
     }
 }
