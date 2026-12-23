@@ -83,6 +83,10 @@ public sealed partial class PageTitleTests(RunningApp app) : IAsyncLifetime
     public async Task BookingTermsPage_IsTitledBookingTermsThenTheBusinessName() =>
         Assert.Equal($"Booking terms | {_businessName}", await GetTitleAsync("/booking-terms", HttpStatusCode.OK));
 
+    [Fact]
+    public async Task EnquiryPage_IsTitledSendAnEnquiryThenTheBusinessName() =>
+        Assert.Equal($"Send an enquiry | {_businessName}", await GetTitleAsync("/enquiry", HttpStatusCode.OK));
+
     // One title only, so the old fixed title cannot sit beside the new one.
     private async Task<string> GetTitleAsync(string address, HttpStatusCode expectedStatus)
     {

@@ -12,6 +12,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
     public DbSet<CaseStudyPhoto> CaseStudyPhotos => Set<CaseStudyPhoto>();
 
+    public DbSet<Enquiry> Enquiries => Set<Enquiry>();
+
     public DbSet<PostcodeLocation> Postcodes => Set<PostcodeLocation>();
 
     public DbSet<StoredPriceList> PriceLists => Set<StoredPriceList>();
@@ -30,6 +32,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         // Version 1 comes from the one copy of the starting values, in Domain.
         modelBuilder.Entity<StoredPriceList>().HasData(StoredPriceList.From(1, PriceList.Starting));
         modelBuilder.Entity<StoredPricedJob>().HasData(StoredPricedJob.From(1, PriceList.Starting));
+        modelBuilder.Entity<Enquiry>().Property(enquiry => enquiry.State).HasConversion<string>().HasMaxLength(20);
         modelBuilder.Entity<CaseStudyPhoto>().ToTable(
             table => table.HasCheckConstraint("CK_CaseStudyPhotos_Description", "TRIM([Description]) <> ''"));
     }

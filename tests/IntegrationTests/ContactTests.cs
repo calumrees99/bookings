@@ -32,10 +32,11 @@ public sealed class ContactTests(RunningApp app)
             ILocator footer = page.Locator("footer");
             Assert.Equal(1, await footer.GetByRole(AriaRole.Link, new LocatorGetByRoleOptions { Name = "Privacy notice" }).CountAsync());
             Assert.Equal(1, await footer.GetByRole(AriaRole.Link, new LocatorGetByRoleOptions { Name = "Booking terms" }).CountAsync());
+            Assert.Equal(1, await footer.GetByRole(AriaRole.Link, new LocatorGetByRoleOptions { Name = "Send an enquiry" }).CountAsync());
         }
     }
 
-    // I26.1, I43.3, and S1.4 again inside the test process, where coverage can be measured.
+    // I26.1, I43.3, I45 (the footer link), and S1.4 again inside the test process, where coverage can be measured.
     [Fact]
     public async Task PublicPages_InTheTestProcess_StartWithQuoteLinkAndPhoneLink_AndEndWithLegalLinks()
     {
@@ -51,12 +52,13 @@ public sealed class ContactTests(RunningApp app)
             string footer = page[page.IndexOf("<footer>", StringComparison.Ordinal)..page.IndexOf("</footer>", StringComparison.Ordinal)];
             Assert.Contains("<a href=\"/privacy\">Privacy notice</a>", footer, StringComparison.Ordinal);
             Assert.Contains("<a href=\"/booking-terms\">Booking terms</a>", footer, StringComparison.Ordinal);
+            Assert.Contains("<a href=\"/enquiry\">Send an enquiry</a>", footer, StringComparison.Ordinal);
         }
     }
 
     // The last two addresses match no page and no case study, so they show the "Page not found" page.
     private static readonly string[] PublicPages =
-        ["/", "/case-studies", "/case-studies/home-office-sockets", "/quote", "/privacy", "/booking-terms", "/case-studies/never-used", "/no-such-page"];
+        ["/", "/case-studies", "/case-studies/home-office-sockets", "/quote", "/enquiry", "/privacy", "/booking-terms", "/case-studies/never-used", "/no-such-page"];
 
     private WebApplicationFactory<Program> CreateFactory() =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(

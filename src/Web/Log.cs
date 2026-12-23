@@ -4,4 +4,13 @@ internal static partial class Log
 {
     [LoggerMessage(EventId = 1, Level = LogLevel.Information, Message = "Booking {BookingId} viewed")]
     public static partial void BookingViewed(ILogger logger, Guid bookingId);
+
+    [LoggerMessage(EventId = 2, Level = LogLevel.Information, Message = "Enquiry {EnquiryId} received")]
+    public static partial void EnquiryReceived(ILogger logger, Guid enquiryId);
+
+    [LoggerMessage(EventId = 3, Level = LogLevel.Information, Message = "Enquiry not stored, because its hidden trap field was filled in")]
+    public static partial void EnquiryTrapped(ILogger logger);
+
+    [LoggerMessage(EventId = 4, Level = LogLevel.Information, Message = "Enquiry not stored, because its internet address sent too many")]
+    public static partial void EnquiryLimited(ILogger logger);
 }
