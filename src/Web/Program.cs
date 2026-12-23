@@ -48,6 +48,7 @@ if (args.Contains("migrate"))
     return;
 }
 
+app.UseSiteFiles();
 app.UseNotFoundPage();
 app.UseAuthentication();
 app.UseAuthorization();

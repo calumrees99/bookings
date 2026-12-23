@@ -9,7 +9,8 @@
     <EstimateSummary Estimate="@estimate" />
     <p><strong>Estimate. We agree the final price with you before work starts.</strong></p>
     <h2>Choosing a time</h2>
-    <p><a href="@QuotePage.TimeAddress">Choose a time</a> to see when the electrician is free, or <PhoneLink Number="@Settings.Phone" />.</p>
+    <p>See when the electrician is free, or call to arrange a visit.</p>
+    <p class="actions"><a href="@QuotePage.TimeAddress">Choose a time</a> <PhoneLink Number="@Settings.Phone" /></p>
 }
 else if (_lookup.State == EstimateState.OutOfDate)
 {

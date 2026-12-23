@@ -1,9 +1,39 @@
 @page "/"
 @attribute [Microsoft.AspNetCore.Authorization.AllowAnonymous]
 <SiteTitle />
-<h1>@Settings.BusinessName</h1>
-<p>Book a job</p>
-<p><a href="/case-studies">See our past work</a></p>
+<section class="band hero">
+    <div>
+        <h1>@Settings.BusinessName</h1>
+        <p>Book a job online. Answer a few questions, see a price range and choose a time for the visit.</p>
+        <p class="actions">
+            <a href="/quote">Get a quote</a>
+            <PhoneLink Number="@Settings.Phone" />
+        </p>
+    </div>
+    <HeroPicture />
+</section>
+<section class="band how">
+    <h2>How booking works</h2>
+    <ol>
+        <li>
+            <h3>Tell us about the job</h3>
+            <p>We check it is safe to wait, then ask what you need and where.</p>
+        </li>
+        <li>
+            <h3>See an estimate</h3>
+            <p>We agree the final price with you before any work starts.</p>
+        </li>
+        <li>
+            <h3>Choose a time</h3>
+            <p>The electrician has @Domain.AnswerDeadline.Lifetime.TotalHours hours to accept your request.</p>
+        </li>
+    </ol>
+</section>
+<section class="band">
+    <h2>Our past work</h2>
+    <CaseStudyCards Most="3" UnderHeading="true" />
+    <p><a href="/case-studies">See all our past work</a></p>
+</section>
 
 @code {
     [CascadingParameter]

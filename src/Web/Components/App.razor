@@ -3,15 +3,9 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#1f5a9c">
+    <link rel="stylesheet" href="/site.css">
     <HeadOutlet />
-    <style>
-        img { max-width: 100%; height: auto; }
-        header, footer { display: flex; flex-wrap: wrap; gap: 1rem; }
-        textarea { max-width: 100%; }
-        .weeks, .times { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; }
-        .times { list-style: none; padding: 0; }
-        .trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
-    </style>
 </head>
 <body>
     <Microsoft.AspNetCore.Components.Routing.Router AppAssembly="typeof(App).Assembly" NotFoundPage="typeof(NotFound)">

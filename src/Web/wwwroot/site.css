@@ -1,0 +1,143 @@
+/* The look of every page. Plain headings, forms, lists and links are styled by element, so a new page needs few classes.
+   Classes: band (full width), actions (links as buttons), breakout (wider than the text), cards, urgent, danger. */
+@font-face { font-family: Gabarito; src: url("fonts/gabarito-latin-wght-normal.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: Figtree; src: url("fonts/figtree-latin-wght-normal.woff2") format("woff2"); font-weight: 300 900; font-display: swap; }
+
+:root {
+  color-scheme: light;
+  --wall: #1f5a9c;
+  --wall-deep: #174a83;
+  --wall-pale: #e9f1fa;
+  --lamp: #ffd84d;
+  --lamp-pale: #fff6d6;
+  --copper: #b4552a;
+  --ink: #1c2430;
+  --ink-soft: #51607a;
+  --line: #8794a8;
+  --hairline: #d5dde8;
+  --danger: #b3261e;
+  --danger-pale: #fdeceb;
+  --title: Gabarito, "Trebuchet MS", system-ui, sans-serif;
+  --gutter: max(1rem, 5vw);
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: #fff; color: var(--ink); font: 1.0625rem/1.55 Figtree, system-ui, sans-serif; overflow-wrap: break-word; }
+img { display: block; max-width: 100%; height: auto; border-radius: 0.75rem; }
+h1, h2, h3 { font-family: var(--title); font-weight: 700; line-height: 1.15; text-wrap: balance; margin: 2.25rem 0 0.75rem; }
+h1 { font-size: clamp(2rem, 1.6rem + 2vw, 2.75rem); margin-top: 0; }
+h2 { font-size: 1.5rem; }
+h3 { font-size: 1.125rem; }
+p { margin: 0 0 1rem; }
+a { color: var(--wall); font-weight: 600; text-underline-offset: 0.2em; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 2px #fff; border-radius: 0.25rem; }
+
+/* Header and footer */
+header, footer { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.5rem; padding: 0.75rem var(--gutter); background: var(--wall); color: #fff; }
+header a, footer a { color: #fff; padding: 0.5rem 0; }
+header .brand { flex: 1 0 auto; font: 700 1.375rem/1.2 var(--title); text-decoration: none; }
+header a[href="/quote"] { order: 1; padding: 0.5rem 1.125rem; border-radius: 2rem; background: var(--lamp); color: var(--ink); text-decoration: none; }
+header a[href="/quote"]:hover { background: #fff; }
+footer { padding-block: 1.5rem; }
+
+/* The page: one column of text, with bands and wide parts that leave it */
+main { flex: 1; width: 100%; padding: clamp(1.75rem, 4vw, 3.5rem) var(--gutter); }
+main > :not(.band) { max-width: 40rem; margin-inline: auto; }
+.band { margin-inline: calc(-1 * var(--gutter)); padding: clamp(2rem, 5vw, 4rem) max(var(--gutter), (100% - 68rem) / 2); }
+.band > h2:first-child { margin-top: 0; font-size: clamp(1.625rem, 1.4rem + 1vw, 2.125rem); }
+.band:first-child { margin-top: calc(-1 * clamp(1.75rem, 4vw, 3.5rem)); }
+.band:last-child { margin-bottom: calc(-1 * clamp(1.75rem, 4vw, 3.5rem)); }
+main > .breakout, form > .breakout { width: min(90vw, 68rem); max-width: none; margin-inline: calc(50% - min(45vw, 34rem)); }
+
+/* Forms */
+form { margin-top: 1.5rem; }
+fieldset { min-width: 0; margin: 0 0 1.75rem; padding: 0; border: 0; }
+legend, form p > label:not(:has(input)) { display: block; padding: 0; margin-bottom: 0.5rem; font-weight: 600; }
+label + br { display: none; }
+input:not([type="checkbox"], [type="radio"]), textarea { width: 100%; min-height: 3rem; padding: 0.625rem 0.75rem; border: 1.5px solid var(--line); border-radius: 0.5rem; background: #fff; color: inherit; font: inherit; }
+input[size] { width: auto; max-width: 100%; }
+input:focus-visible, textarea:focus-visible { border-color: var(--wall); outline-color: var(--wall); box-shadow: none; border-radius: 0.5rem; }
+input[type="checkbox"], input[type="radio"] { flex: none; width: 1.375rem; height: 1.375rem; margin: 0; accent-color: var(--wall); }
+label:has(> input) { display: flex; align-items: center; gap: 0.75rem; min-height: 3.25rem; padding: 0.625rem 0.875rem; border: 1.5px solid var(--hairline); border-radius: 0.625rem; cursor: pointer; }
+label:has(> input:hover) { border-color: var(--line); }
+label:has(> input:checked) { border-color: var(--wall); background: var(--wall-pale); font-weight: 600; }
+fieldset p { margin-bottom: 0.5rem; }
+button, .actions a { display: inline-block; min-height: 3rem; padding: 0.75rem 1.5rem; border: 0; border-radius: 2rem; background: var(--wall); color: #fff; font: 600 1.0625rem/1.4 Figtree, system-ui, sans-serif; text-decoration: none; cursor: pointer; }
+button:hover, .actions a:hover { background: var(--wall-deep); }
+.actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-block: 1.5rem; }
+.actions a + a { background: none; color: inherit; box-shadow: inset 0 0 0 2px currentcolor; }
+.trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+
+/* Messages */
+#problem, .urgent, .danger { padding: 0.875rem 1.125rem; border-radius: 0.625rem; }
+#problem { margin-bottom: 1.5rem; background: var(--danger-pale); color: var(--danger); }
+#problem ul { margin: 0; padding-left: 1.125rem; }
+#problem strong, .urgent strong { font-weight: 600; }
+.urgent { background: var(--lamp-pale); }
+.danger { padding: clamp(1.25rem, 4vw, 2.25rem); background: var(--danger); color: #fff; }
+.danger a { color: inherit; }
+.danger li { margin-top: 0.875rem; }
+
+/* What the customer has chosen so far */
+dl { display: grid; grid-template-columns: minmax(5.5rem, auto) 1fr; gap: 0.625rem 1.25rem; margin: 0 0 1.5rem; padding: 1.25rem; border-radius: 0.75rem; background: var(--wall-pale); }
+dt { color: var(--ink-soft); }
+dd { margin: 0; font-weight: 600; }
+dl .key { display: contents; }
+dl .key dt { align-self: center; }
+dl .key dd { font: 700 1.75rem/1.2 var(--title); }
+
+/* How far through the quote: a wire that lights a lamp at each step */
+.wire { display: flex; margin: 0 auto 2.25rem; padding: 0; list-style: none; font-size: 0.9375rem; color: var(--ink-soft); }
+.wire li { position: relative; flex: 1; padding-top: 2rem; text-align: center; }
+.wire li::before { content: ""; position: absolute; top: 0.625rem; right: 50%; width: 100%; height: 4px; background: var(--hairline); }
+.wire li:first-child::before { display: none; }
+.wire li::after { content: ""; z-index: 1; position: absolute; top: 0; left: calc(50% - 0.75rem); width: 1.5rem; height: 1.5rem; border: 4px solid var(--hairline); border-radius: 50%; background: #fff; }
+.wire .lit::before { background: var(--copper); }
+.wire .lit::after { border-color: var(--copper); background: var(--lamp); }
+.wire [aria-current] { color: var(--ink); font-weight: 700; }
+.wire [aria-current]::after { box-shadow: 0 0 0 6px var(--lamp-pale); }
+
+/* Free times: a column for each day, or one day after another on a phone */
+.weeks { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin-bottom: 1rem; }
+.weeks a { padding-block: 0.5rem; }
+.days { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); column-gap: 1.5rem; margin-block: 1rem 0.5rem; }
+.days section { display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: 0.5rem; align-items: start; margin-bottom: 1.5rem; }
+.days h3 { align-self: end; margin: 0; }
+.times { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.75rem, 1fr)); gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.times button { width: 100%; min-height: 2.75rem; padding: 0.5rem; border-radius: 0.5rem; background: var(--wall-pale); color: var(--wall-deep); font-variant-numeric: tabular-nums; }
+.times button:hover { background: var(--wall); color: #fff; }
+
+/* Past work */
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 2rem; margin: 1.5rem 0; padding: 0; list-style: none; }
+.cards li { max-width: 34rem; }
+.cards img { width: 100%; aspect-ratio: 8 / 5; object-fit: cover; }
+.cards h2, .cards h3 { font-size: 1.375rem; margin: 1rem 0 0.25rem; }
+.cards p { margin-bottom: 0.25rem; }
+.cards h2 + p, .cards h3 + p { color: var(--ink-soft); }
+.photos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 1rem; margin-block: 1.5rem; }
+.photos p { margin: 0; }
+
+/* Home page */
+.hero { display: grid; grid-template-columns: 1fr minmax(0, 27rem); gap: 2rem; padding-block: clamp(2rem, 5vw, 4.5rem) 2rem; overflow: hidden; color: #fff; background: linear-gradient(to top, #c08552 3.5rem, #a96f40 3.5rem 3.875rem, var(--wall) 3.875rem); }
+.hero h1 { font-size: clamp(2.75rem, 1.8rem + 4.5vw, 4.75rem); line-height: 1; }
+.hero p { max-width: 30rem; font-size: 1.25rem; line-height: 1.45; }
+.hero > div { padding-bottom: 4.5rem; align-self: center; }
+.hero .actions a:first-child { background: var(--lamp); color: var(--ink); }
+.hero .actions a:first-child:hover { background: #fff; }
+.hero .actions a { font-size: 1.125rem; }
+.hero svg { display: block; width: 100%; align-self: end; overflow: visible; }
+.how { background: var(--lamp); }
+.how ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1rem 2.5rem; margin: 0; padding: 0; list-style: none; }
+.how h3 { margin: 0.5rem 0 0.25rem; font-size: 1.375rem; }
+.how p { margin: 0; }
+
+@media (max-width: 48rem) {
+  header { column-gap: 0.5rem; }
+  .hero { --ceiling: calc(2rem + 16rem); grid-template-columns: 1fr; gap: 0; background: linear-gradient(to top, #c08552 3.5rem, #a96f40 3.5rem 3.875rem, var(--wall) 3.875rem var(--ceiling), var(--ink) var(--ceiling) calc(var(--ceiling) + 4px), var(--wall-deep) 0); }
+  .hero > div { padding-bottom: 1.75rem; }
+  .hero svg { height: 16rem; overflow: hidden; }
+  header .brand { flex-basis: 100%; padding-bottom: 0; }
+  header a[href="/quote"] { margin-left: auto; }
+}
