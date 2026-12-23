@@ -10,12 +10,19 @@
 @if (_current is null)
 {
 }
-else if (_refusal is not null)
+else if (_quote is not null)
 {
     <h1>We cannot give a price online</h1>
-    <p>@_refusal</p>
-    <p>Please call us to talk about the job.</p>
+    <CarriedQuoteSummary Quote="_quote" />
+    <p>Send us an enquiry about the job, or call us to talk it through.</p>
     <p><PhoneLink Number="@Settings.Phone" /></p>
+    <h2>Send an enquiry</h2>
+    @* The enquiry page handles this form, so it carries that page's form name. Nothing goes in the address. *@
+    <form method="post" action="/enquiry">
+        <AntiforgeryToken />
+        <input type="hidden" name="_handler" value="@EnquiryAnswers.FormName">
+        <EnquiryFields Quote="_quote" Postcode="@_postcode" />
+    </form>
 }
 else if (_job is null)
 {
@@ -29,6 +36,7 @@ else if (_job is null)
             {
                 <p><label><input type="radio" name="Job" value="@job.Code" checked="@(job.Code == Chosen)"> @job.Description</label></p>
             }
+            <p><label><input type="radio" name="Job" value="@AnythingElse" checked="@(Chosen == AnythingElse)"> Anything else</label></p>
         </fieldset>
         <p><button type="submit">Continue</button></p>
     </form>
@@ -59,16 +67,24 @@ else
         <p><label for="postcode">@JobAnswers.PostcodeQuestion</label><br><input id="postcode" name="Postcode" autocomplete="postal-code" size="8" value="@Postcode"></p>
         <p>We use the postcode to work out the travel time.</p>
         <p><button type="submit">Get an estimate</button></p>
+        @if (_unknownPostcode)
+        {
+            <p><button type="submit" name="Next" value="@EnquiryNext">Send an enquiry instead</button></p>
+        }
     </form>
 }
 
 @code {
     private const string ChooseJob = "What job do you need? Choose one of the jobs.";
+    private const string AnythingElse = "anything-else";
+    private const string EnquiryNext = "enquiry";
 
     private PriceListVersion? _current;
     private PricedJob? _job;
     private IReadOnlyList<string> _problems = [];
-    private string? _refusal;
+    private CarriedQuote? _quote;
+    private string? _postcode;
+    private bool _unknownPostcode;
 
     [CascadingParameter]
     public required HttpContext HttpContext { get; set; }
@@ -98,6 +114,10 @@ else
     [SupplyParameterFromForm(FormName = "job")]
     public string? Postcode { get; set; }
 
+    /// <summary>"enquiry" when the customer chose the enquiry form instead of correcting a postcode that was not found.</summary>
+    [SupplyParameterFromForm(FormName = "job")]
+    public string? Next { get; set; }
+
     protected override async Task OnInitializedAsync()
     {
         _current = await PriceLists.CurrentVersionAsync(HttpContext.RequestAborted);
@@ -109,6 +129,12 @@ else
 
     private void Choose()
     {
+        if (Chosen == AnythingElse)
+        {
+            Navigation.NavigateTo("/enquiry");
+            return;
+        }
+
         if (_current!.List.Jobs.FirstOrDefault(job => job.Code == Chosen) is { } chosen)
         {
             Navigation.NavigateTo(JobAddress(chosen));
@@ -134,11 +160,21 @@ else
             return;
         }
 
-        // Never log or redirect with the postcode: it would put part of an address in a log or an address bar.
-        DriveResult drive = await DriveTimes.FromBaseAsync(answers.Postcode!, HttpContext.RequestAborted);
+        // Never log or redirect with the postcode or the answers: they would end up in a log or an address bar.
+        Domain.Postcode postcode = Domain.Postcode.FromText(answers.Postcode)!;
+        _postcode = postcode.Value;
+        if (Next == EnquiryNext)
+        {
+            _quote = answers.Carry(_job!, NoPriceReason.UnknownPostcode);
+            return;
+        }
+
+        DriveResult drive = await DriveTimes.FromBaseAsync(_postcode, HttpContext.RequestAborted);
         if (drive.Drive is not { } length)
         {
-            _refusal = RefusalReason.UnknownPostcode;
+            // Story S3.6: the customer can correct the postcode, or go on to the enquiry form.
+            _unknownPostcode = true;
+            _problems = [$"{RefusalReason.For(_job!, NoPriceReason.UnknownPostcode)} Check it and try again, or send an enquiry instead."];
             return;
         }
 
@@ -146,11 +182,11 @@ else
         EstimateResult result = PriceEstimator.Work(_current!.List, request);
         if (result.Estimate is not { } estimate)
         {
-            _refusal = RefusalReason.For(_job!, result.Refusal!.Value);
+            _quote = answers.Carry(_job!, RefusalReason.From(result.Refusal!.Value));
             return;
         }
 
-        await Estimates.SaveAsync(HttpContext, Saved(request, Domain.Postcode.FromText(answers.Postcode)!, estimate), HttpContext.RequestAborted);
+        await Estimates.SaveAsync(HttpContext, Saved(request, postcode, estimate), HttpContext.RequestAborted);
         Navigation.NavigateTo(QuotePage.PriceAddress);
     }
 

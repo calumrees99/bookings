@@ -3,7 +3,10 @@ using System.Text.RegularExpressions;
 using Domain;
 using Infrastructure;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Playwright;
 using Xunit;
 
@@ -112,12 +115,11 @@ public sealed partial class QuoteJobTests(RunningApp app) : IAsyncLifetime
         }
     }
 
-    // I44.2
+    // I44.2. S3.4 and S3.5 check the enquiry form that now opens as well.
     [Theory]
     [InlineData("J3", "Units=11&Bathroom=no&Postcode=ZZ1 1AB", "We can price up to 10 fronts online.")]
     [InlineData("J1", "Units=1&Bathroom=yes&HighCeiling=no&Postcode=ZZ1 1AB", "Work in a room with a bath or shower has extra safety rules")]
     [InlineData("J7", "Postcode=ZZ1 1AG", "That postcode is further away than we can price online")]
-    [InlineData("J7", "Postcode=ZZ9 9ZZ", "We could not find that postcode")]
     public async Task Job_ThatCannotBeEstimated_GivesTheReasonAndPhoneNumberButNoPrice(string job, string answers, string reason)
     {
         await using WebApplicationFactory<Program> factory = CreateFactory();
@@ -131,6 +133,171 @@ public sealed partial class QuoteJobTests(RunningApp app) : IAsyncLifetime
         Assert.Contains(reason, main, StringComparison.Ordinal);
         Assert.Contains(PhoneLink, main, StringComparison.Ordinal);
         Assert.DoesNotContain("£", main, StringComparison.Ordinal);
+    }
+
+    // S3.4
+    [Theory]
+    [InlineData("J3", "Units=11&Bathroom=no&Postcode=zz11ab", "UnitsOutOfRange", "QuoteUnits=11|QuoteBathroom=no", "How many fronts?|11")]
+    [InlineData("J1", "Units=2&Bathroom=yes&HighCeiling=no&Postcode=zz11ab", "BathOrShowerRoom", "QuoteUnits=2|QuoteBathroom=yes|QuoteHighCeiling=no", "Is the work in a room with a bath or shower?|Yes")]
+    public async Task Job_OverTheLimitOrInABathroom_OpensTheEnquiryFormWithTheAnswers(string job, string answers, string reason, string hidden, string shown)
+    {
+        await using WebApplicationFactory<Program> factory = CreateFactory();
+        using HttpClient client = factory.CreateClient();
+        string token = await PassSafetyAsync(client);
+
+        using HttpResponseMessage response = await SendJobAsync(client, job, token, answers);
+        string main = await ReadMainAsync(response);
+
+        AssertEnquiryFormOpened(main, job, reason, "ZZ1 1AB");
+        Assert.All(hidden.Split('|'), field => Assert.Equal(field.Split('=')[1], HiddenFields(main)[field.Split('=')[0]]));
+        string[] question = shown.Split('|');
+        Assert.Contains($"<dt>{question[0]}</dt>", main, StringComparison.Ordinal);
+        Assert.Contains($"<dd>{question[1]}</dd>", main, StringComparison.Ordinal);
+    }
+
+    // S3.5: P4 is 40 minutes from the base and P5 is 45.
+    [Fact]
+    public async Task Postcode_At40Minutes_IsPriced_ButAt45Minutes_OpensTheEnquiryForm()
+    {
+        await using WebApplicationFactory<Program> factory = CreateFactory();
+        using HttpClient client = factory.CreateClient();
+        string token = await PassSafetyAsync(client);
+
+        using HttpResponseMessage atP4 = await SendJobAsync(client, "J7", token, "Postcode=ZZ1 1AF");
+        using HttpResponseMessage atP5 = await SendJobAsync(client, "J7", token, "Postcode=ZZ1 1AG");
+        string priced = await ReadMainAsync(atP4);
+        string refused = await ReadMainAsync(atP5);
+
+        Assert.Contains("<h1>Your estimate</h1>", priced, StringComparison.Ordinal);
+        Assert.Contains(FinalPrice, priced, StringComparison.Ordinal);
+        Assert.DoesNotContain("action=\"/enquiry\"", priced, StringComparison.Ordinal);
+        AssertEnquiryFormOpened(refused, "J7", "OutsideServiceArea", "ZZ1 1AG");
+        Assert.Contains("That postcode is further away than we can price online", refused, StringComparison.Ordinal);
+    }
+
+    // S3.6
+    [Fact]
+    public async Task Postcode_NotInTheTable_SaysSoAndOffersACorrectionOrTheEnquiryForm()
+    {
+        await using WebApplicationFactory<Program> factory = CreateFactory();
+        using HttpClient client = factory.CreateClient();
+        string token = await PassSafetyAsync(client);
+        const string answers = "Units=2&Bathroom=no&Age=1970-or-later&Postcode=ZZ9 9ZZ";
+
+        using HttpResponseMessage unknown = await SendJobAsync(client, "J2", token, answers);
+        using HttpResponseMessage corrected = await SendJobAsync(client, "J2", token, answers.Replace("ZZ9 9ZZ", "ZZ1 1AB", StringComparison.Ordinal));
+        using HttpResponseMessage enquiry = await SendJobAsync(client, "J2", token, $"{answers}&Next=enquiry");
+        string choice = await ReadMainAsync(unknown);
+        string enquiryForm = await ReadMainAsync(enquiry);
+
+        Assert.Equal(HttpStatusCode.OK, unknown.StatusCode);
+        Assert.Contains("We could not find that postcode", choice, StringComparison.Ordinal);
+        Assert.Contains("Check it and try again, or send an enquiry instead.", choice, StringComparison.Ordinal);
+        Assert.Contains("value=\"ZZ9 9ZZ\"", choice, StringComparison.Ordinal);
+        Assert.Contains("value=\"1970-or-later\" checked", choice, StringComparison.Ordinal);
+        Assert.Contains("<button type=\"submit\">Get an estimate</button>", choice, StringComparison.Ordinal);
+        Assert.Contains("<button type=\"submit\" name=\"Next\" value=\"enquiry\">Send an enquiry instead</button>", choice, StringComparison.Ordinal);
+        Assert.DoesNotContain("£", choice, StringComparison.Ordinal);
+        Assert.Contains("<h1>Your estimate</h1>", await ReadMainAsync(corrected), StringComparison.Ordinal);
+        AssertEnquiryFormOpened(enquiryForm, "J2", "UnknownPostcode", "ZZ9 9ZZ");
+    }
+
+    // I46.2
+    [Fact]
+    public async Task AnythingElse_WhenChosen_OpensTheEnquiryFormWithNoPrice()
+    {
+        await using WebApplicationFactory<Program> factory = CreateFactory();
+        using HttpClient client = factory.CreateClient();
+        string token = await PassSafetyAsync(client);
+        string list = await ReadMainAsync(await client.GetAsync(new Uri(JobStep, UriKind.Relative), TestContext.Current.CancellationToken));
+
+        using HttpResponseMessage response = await SendAsync(client, JobStep, token, "choose", "Job=anything-else");
+        string main = await ReadMainAsync(response);
+
+        Assert.Contains("value=\"anything-else\" /> Anything else</label>", list, StringComparison.Ordinal);
+        Assert.Equal("/enquiry", response.RequestMessage!.RequestUri!.PathAndQuery);
+        Assert.Contains("<h1>Send an enquiry</h1>", main, StringComparison.Ordinal);
+        Assert.Contains("name=\"Message\"", main, StringComparison.Ordinal);
+        Assert.DoesNotContain("£", main, StringComparison.Ordinal);
+    }
+
+    // I46.1. The customer changes the postcode on the enquiry form, as S3.4 allows.
+    [Theory]
+    [InlineData("J2", "Units=5&Bathroom=no&Age=before-1970&Postcode=ZZ1 1AB", 5, false, null, PropertyAge.BuiltBefore1970)]
+    [InlineData("J1", "Units=2&Bathroom=yes&HighCeiling=yes&Postcode=ZZ1 1AB", 2, true, true, null)]
+    [InlineData("J7", "Postcode=ZZ1 1AG", 1, null, null, null)]
+    public async Task EnquiryFromAQuote_WhenSent_StoresTheJobQuantityAnswersAndPostcode(
+        string job, string answers, int units, bool? bathroom, bool? highCeiling, PropertyAge? age)
+    {
+        await using WebApplicationFactory<Program> factory = CreateFactory();
+        using HttpClient client = factory.CreateClient();
+        string token = await PassSafetyAsync(client);
+        string marker = Guid.NewGuid().ToString("N");
+
+        using HttpResponseMessage quote = await SendJobAsync(client, job, token, answers);
+        using HttpResponseMessage sent = await SendEnquiryAsync(client, token, HiddenFields(await ReadMainAsync(quote)), marker, "ZZ1 1AD");
+
+        Assert.Equal("/enquiry?step=received", sent.RequestMessage!.RequestUri!.PathAndQuery);
+        Enquiry stored = await _database.Enquiries.AsNoTracking().SingleAsync(enquiry => enquiry.Message.Contains(marker), TestContext.Current.CancellationToken);
+        Assert.Equal(job, stored.JobCode);
+        Assert.Equal(units, stored.Units);
+        Assert.Equal(bathroom, stored.InBathOrShowerRoom);
+        Assert.Equal(highCeiling, stored.CeilingOver3Metres);
+        Assert.Equal(age, stored.PropertyAge);
+        Assert.Equal("ZZ1 1AD", stored.Postcode);
+    }
+
+    // I46.3: every address the browser is sent to, including each redirect, and every log line at the normal level.
+    [Fact]
+    public async Task EnquiryFromAQuote_NeverPutsThePostcodeOrAnswersInAnAddressOrALog()
+    {
+        using LogRecorder logs = new();
+        AddressRecorder addresses = new();
+        await using WebApplicationFactory<Program> factory = CreateFactory().WithWebHostBuilder(
+            host => host.ConfigureServices(services => services.AddLogging(logging => logging.AddProvider(logs))));
+        using HttpClient client = factory.CreateDefaultClient(new RedirectHandler(), new CookieContainerHandler(), addresses);
+        string token = await PassSafetyAsync(client);
+
+        using HttpResponseMessage quote = await SendJobAsync(client, "J2", token, "Units=5&Bathroom=no&Age=before-1970&Postcode=zz1 1ag");
+        Dictionary<string, string> fields = HiddenFields(await ReadMainAsync(quote));
+        using HttpResponseMessage refused = await SendEnquiryAsync(client, token, fields, "", "ZZ1 1AG");
+        using HttpResponseMessage sent = await SendEnquiryAsync(client, token, fields, Guid.NewGuid().ToString("N"), "ZZ1 1AG");
+
+        Assert.Equal("/enquiry?step=received", sent.RequestMessage!.RequestUri!.PathAndQuery);
+        Assert.Contains(addresses.Seen, address => address.Contains("/enquiry", StringComparison.Ordinal));
+        string[] values = ["ZZ1 1AG", "ZZ11AG", "ZZ1+1AG", "ZZ1%201AG", "before-1970", "BuiltBefore1970", "QuoteUnits", "QuoteBathroom", "QuoteAge"];
+        string[] questions = ["Units", "Bathroom", "Age", "Postcode"];
+        Assert.All([.. values, .. questions], secret => Assert.DoesNotContain(addresses.Seen, address => address.Contains(secret, StringComparison.OrdinalIgnoreCase)));
+        Assert.All(values, secret => Assert.DoesNotContain(logs.Lines, line => line.Contains(secret, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    // I46.4: each carried answer changed to something the job form does not offer.
+    [Theory]
+    [InlineData("QuoteUnits", "lots")]
+    [InlineData("QuoteUnits", "0")]
+    [InlineData("QuoteBathroom", "maybe")]
+    [InlineData("QuoteAge", "1850")]
+    [InlineData("QuoteHighCeiling", "yes")]
+    [InlineData("QuoteJob", "J99")]
+    [InlineData("QuoteJob", "J7")]
+    [InlineData("QuoteReason", "Cheap")]
+    [InlineData("QuoteReason", "0")]
+    public async Task EnquiryFromAQuote_WithAnAnswerChanged_IsRefusedAndStoresNothing(string field, string value)
+    {
+        await using WebApplicationFactory<Program> factory = CreateFactory();
+        using HttpClient client = factory.CreateClient();
+        string token = await PassSafetyAsync(client);
+        string marker = Guid.NewGuid().ToString("N");
+        using HttpResponseMessage quote = await SendJobAsync(client, "J2", token, "Units=5&Bathroom=no&Age=before-1970&Postcode=ZZ1 1AB");
+        Dictionary<string, string> fields = HiddenFields(await ReadMainAsync(quote));
+        fields[field] = value;
+
+        using HttpResponseMessage sent = await SendEnquiryAsync(client, token, fields, marker, "ZZ1 1AB");
+        string main = await ReadMainAsync(sent);
+
+        Assert.Equal(HttpStatusCode.BadRequest, sent.StatusCode);
+        Assert.Contains("We could not read your answers about the job, so nothing was sent.", main, StringComparison.Ordinal);
+        Assert.False(await _database.Enquiries.AnyAsync(enquiry => enquiry.Message.Contains(marker), TestContext.Current.CancellationToken));
     }
 
     // I44.3
@@ -314,6 +481,35 @@ public sealed partial class QuoteJobTests(RunningApp app) : IAsyncLifetime
     private static async Task AssertNoSidewaysScrollingAsync(IPage page) =>
         Assert.Equal(375, await page.EvaluateAsync<int>("document.documentElement.scrollWidth"));
 
+    /// <summary>No price, and an enquiry form sent to the enquiry page with the job, reason and postcode filled in.</summary>
+    private static void AssertEnquiryFormOpened(string main, string job, string reason, string postcode)
+    {
+        Assert.Contains("<h1>We cannot give a price online</h1>", main, StringComparison.Ordinal);
+        Assert.Contains("<form method=\"post\" action=\"/enquiry\">", main, StringComparison.Ordinal);
+        Assert.Contains("name=\"_handler\" value=\"enquiry\"", main, StringComparison.Ordinal);
+        Assert.Contains($"name=\"Postcode\" autocomplete=\"postal-code\" size=\"8\" value=\"{postcode}\"", main, StringComparison.Ordinal);
+        Assert.Contains("name=\"Name\"", main, StringComparison.Ordinal);
+        Assert.Contains("name=\"Email\"", main, StringComparison.Ordinal);
+        Assert.Contains("name=\"Message\"", main, StringComparison.Ordinal);
+        Assert.Equal(job, HiddenFields(main)["QuoteJob"]);
+        Assert.Equal(reason, HiddenFields(main)["QuoteReason"]);
+        Assert.Contains(PhoneLink, main, StringComparison.Ordinal);
+        Assert.DoesNotContain("£", main, StringComparison.Ordinal);
+        Assert.DoesNotContain(FinalPrice, main, StringComparison.Ordinal);
+    }
+
+    /// <summary>The answers the enquiry form carries over from the quote.</summary>
+    private static Dictionary<string, string> HiddenFields(string main) =>
+        HiddenField().Matches(main).ToDictionary(match => match.Groups[1].Value, match => match.Groups[2].Value);
+
+    /// <summary>Sends the enquiry form with the carried answers. An empty marker leaves out the message, so the form is refused.</summary>
+    private static Task<HttpResponseMessage> SendEnquiryAsync(HttpClient client, string token, Dictionary<string, string> carried, string marker, string postcode)
+    {
+        string details = $"Name=Testname Example&Email=quote-{marker}@example.com&Postcode={postcode}&Message={(marker.Length > 0 ? $"Ref {marker}" : "")}";
+        string answers = string.Join('&', carried.Select(field => $"{field.Key}={field.Value}").Append(details));
+        return SendAsync(client, "/enquiry", token, "enquiry", answers);
+    }
+
     private WebApplicationFactory<Program> CreateFactory() =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(
             host => host.UseSetting("ConnectionStrings:Bookings", _database.Database.GetConnectionString()));
@@ -365,4 +561,7 @@ public sealed partial class QuoteJobTests(RunningApp app) : IAsyncLifetime
 
     [GeneratedRegex("name=\"__RequestVerificationToken\" value=\"([^\"]+)\"")]
     private static partial Regex TokenField();
+
+    [GeneratedRegex("<input type=\"hidden\" name=\"(Quote[A-Za-z]+)\" value=\"([^\"]*)\"")]
+    private static partial Regex HiddenField();
 }
