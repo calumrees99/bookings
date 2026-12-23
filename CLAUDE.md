@@ -21,6 +21,7 @@ A website, booking system and CRM for a tradesman. C# on .NET 10 with Blazor, En
 - `src/Web`: pages, endpoints and startup. May use both.
 - `tests/UnitTests`: `Domain` only. `tests/IntegrationTests`: `Web` and `Infrastructure` with real SQL Server. `tests/EndToEndTests`: Playwright. `tests/ArchitectureTests`: rules about the repository itself.
 - `infra`: Terraform.
+- `containers/claude`: the container you run in, with your own GitHub identity.
 
 ## C#
 

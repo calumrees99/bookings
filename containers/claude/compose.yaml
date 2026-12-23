@@ -1,0 +1,51 @@
+# Runs Claude Code with its own GitHub identity:
+#   docker compose --file containers/claude/compose.yaml run --rm claude
+#
+# github-token holds the app's private key and swaps it for tokens that last one hour.
+# claude sees only the current token. Nothing from the computer is shared with either container.
+# Do not add the Docker socket or a folder from the computer to claude: both would let it reach the key.
+name: bookings-claude
+
+services:
+  github-token:
+    image: bookings-claude
+    build:
+      context: ../..
+      dockerfile: containers/claude/Dockerfile
+    init: true
+    command: [github-token, serve]
+    environment:
+      REPOSITORY: ${REPOSITORY:-calumrees99/bookings}
+    volumes:
+      - github-key:/var/lib/github-key
+      - github-token:/run/github-token
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: [CMD, github-token, fresh]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  claude:
+    image: bookings-claude
+    init: true
+    entrypoint: [start]
+    command: [claude]
+    environment:
+      REPOSITORY: ${REPOSITORY:-calumrees99/bookings}
+    volumes:
+      - github-token:/run/github-token:ro
+      - workspace:/workspace
+      - claude-config:/home/app/.claude
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      github-token:
+        condition: service_healthy
+
+volumes:
+  github-key:
+  github-token:
+  workspace:
+  claude-config:
