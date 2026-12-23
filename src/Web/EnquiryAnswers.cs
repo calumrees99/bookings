@@ -7,6 +7,9 @@ namespace Web;
 /// <summary>The enquiry form as sent. Each answer is kept as text, so that a wrong one can be named and shown again.</summary>
 public sealed record EnquiryAnswers
 {
+    /// <summary>The name of the enquiry form. The quote page sends its own copy of the form to the enquiry page.</summary>
+    public const string FormName = "enquiry";
+
     public const string NameLabel = "Your name";
     public const string EmailLabel = "Email address";
     public const string PhoneLabel = "Phone number (optional)";
@@ -33,9 +36,14 @@ public sealed record EnquiryAnswers
         .. Problem(MessageText.FromText(Message) is null, $"{MessageLabel}: enter 1 to {MessageText.MostCharacters.ToString("N0", CultureInfo.InvariantCulture)} characters."),
     ];
 
-    /// <summary>Only for answers with no <see cref="Problems"/>.</summary>
-    public Enquiry ToEnquiry(DateTimeOffset receivedAt) => new()
+    /// <summary>Only for answers with no <see cref="Problems"/>. The quote, when there is one, must already be checked.</summary>
+    public Enquiry ToEnquiry(DateTimeOffset receivedAt, CarriedQuote? quote) => new()
     {
+        JobCode = quote?.Job.Code,
+        Units = quote?.Units,
+        InBathOrShowerRoom = quote?.InBathOrShowerRoom,
+        CeilingOver3Metres = quote?.CeilingOver3Metres,
+        PropertyAge = quote?.PropertyAge,
         Id = Guid.NewGuid(),
         Name = PersonName.FromText(Name)!.Value,
         Email = EmailAddress.FromText(Email)!.Value,

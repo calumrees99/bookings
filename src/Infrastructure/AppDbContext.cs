@@ -47,6 +47,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         modelBuilder.Entity<StoredPriceList>().HasData(StoredPriceList.From(1, PriceList.Starting));
         modelBuilder.Entity<StoredPricedJob>().HasData(StoredPricedJob.From(1, PriceList.Starting));
         modelBuilder.Entity<Enquiry>().Property(enquiry => enquiry.State).HasConversion<string>().HasMaxLength(20);
+        modelBuilder.Entity<Enquiry>().Property(enquiry => enquiry.PropertyAge).HasConversion<string>().HasMaxLength(20);
         modelBuilder.Entity<StoredEstimate>().Property(estimate => estimate.PropertyAge).HasConversion<string>().HasMaxLength(20);
         modelBuilder.Entity<BlockedTime>().HasIndex(block => block.StartsAt);
         modelBuilder.Entity<BlockedTime>().ToTable(
