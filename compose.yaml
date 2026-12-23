@@ -41,7 +41,8 @@ services:
 
   migrate:
     image: bookings-web
-    command: migrate
+    # example-data adds invented case studies when there are none.
+    command: [migrate, example-data]
     volumes: &web-settings
       - type: volume
         source: data
