@@ -34,6 +34,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
     public DbSet<StoredPricedJob> PricedJobs => Set<StoredPricedJob>();
 
+    public DbSet<StoredSender> Senders => Set<StoredSender>();
+
     /// <summary>The keys that sign form tokens and cookies, kept here so that they survive a restart and every copy shares them.</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
@@ -81,6 +83,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
                 table.HasCheckConstraint(
                     "CK_Bookings_EarlyStart", "([EarlyStartAgreedAt] IS NULL AND [EarlyStartWording] IS NULL) OR ([EarlyStartAgreedAt] IS NOT NULL AND [EarlyStartWording] IS NOT NULL)");
             });
+        modelBuilder.Entity<StoredSender>().HasIndex(sender => new { sender.InternetAddress, sender.SentAt });
+        modelBuilder.Entity<StoredSender>().HasIndex(sender => sender.SentAt);
         modelBuilder.Entity<StoredBookingChange>().HasOne<StoredBooking>().WithMany().HasForeignKey(change => change.BookingId).OnDelete(DeleteBehavior.Restrict);
     }
 

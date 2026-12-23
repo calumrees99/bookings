@@ -37,4 +37,10 @@ internal static partial class Log
 
     [LoggerMessage(EventId = 12, Level = LogLevel.Information, Message = "Booking not made for estimate {EstimateId}, because its internet address sent too many")]
     public static partial void BookingLimited(ILogger logger, Guid estimateId);
+
+    [LoggerMessage(EventId = 13, Level = LogLevel.Information, Message = "{Count} internet addresses of booking requests deleted")]
+    public static partial void SendersDeleted(ILogger logger, int count);
+
+    [LoggerMessage(EventId = 14, Level = LogLevel.Warning, Message = "Internet addresses of booking requests not deleted, and will be tried again")]
+    public static partial void SendersNotDeleted(ILogger logger, Exception exception);
 }

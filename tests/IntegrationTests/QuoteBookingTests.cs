@@ -70,6 +70,7 @@ public sealed partial class QuoteBookingTests(RunningApp app) : IAsyncLifetime
         await ExampleData.AddPostcodesAsync(_database, cancellationToken);
         await DeleteBookingsAsync();
         await _database.Holds.ExecuteDeleteAsync(cancellationToken);
+        await _database.Senders.ExecuteDeleteAsync(cancellationToken);
         await _database.Estimates.ExecuteDeleteAsync(cancellationToken);
         await _database.BlockedTimes.ExecuteDeleteAsync(cancellationToken);
     }
@@ -584,7 +585,7 @@ public sealed partial class QuoteBookingTests(RunningApp app) : IAsyncLifetime
         await using AsyncServiceScope scope = factory.Services.CreateAsyncScope();
 
         BookingResult result = await scope.ServiceProvider.GetRequiredService<StoredBookings>()
-            .RequestAsync(estimate, hold.Id, details, TestContext.Current.CancellationToken);
+            .RequestAsync(estimate, hold.Id, details, new BookingSender("192.0.2.1", new RequestLimits(10, 10)), TestContext.Current.CancellationToken);
 
         Assert.Equal(new BookingResult(BookingOutcome.EarlyStartNeeded, null), result);
         Assert.Equal(0, await _database.Bookings.CountAsync(TestContext.Current.CancellationToken));
@@ -741,6 +742,10 @@ public sealed partial class QuoteBookingTests(RunningApp app) : IAsyncLifetime
         {
             host.UseSetting("ConnectionStrings:Bookings", _database.Database.GetConnectionString());
             host.UseSetting("Holds:PerHour", "1000");
+
+            // These tests send many requests from one place. QuoteLimitTests tests the limits.
+            host.UseSetting("BookingLimits:PerEmail", "1000");
+            host.UseSetting("BookingLimits:PerInternetAddress", "1000");
             host.ConfigureServices(services => services.AddSingleton<TimeProvider>(_time));
         });
 

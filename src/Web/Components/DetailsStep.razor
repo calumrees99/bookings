@@ -81,6 +81,8 @@ else if (_lookup.State == EstimateState.OutOfDate)
 }
 
 @code {
+    private const string LimitedProblem = "We cannot take another request online at the moment. Please call us.";
+
     private const string EarlyStartProblem =
         "Starting early: your visit is within your 14 days to cancel, so your request was not sent. To keep this time, tick the box to ask for the work to start early. Or choose a time more than 15 days away.";
 
@@ -181,6 +183,15 @@ else if (_lookup.State == EstimateState.OutOfDate)
         if (outcome is BookingOutcome.Requested or BookingOutcome.AlreadyRequested)
         {
             Navigation.NavigateTo(QuotePage.SentAddress);
+            return;
+        }
+
+        if (outcome == BookingOutcome.Limited)
+        {
+            // The same answer for either limit, so that nobody can learn whether an email address is known. The hold stays.
+            HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+            _problems = [LimitedProblem];
+            _limited = true;
             return;
         }
 
