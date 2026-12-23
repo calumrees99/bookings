@@ -2,6 +2,7 @@
 # Builds approved issues, oldest first and one at a time, by running Claude on each.
 # Leaves alone an issue that is assigned, or that has a pull request from another branch.
 # Waits on an issue whose specification has a line starting "**Build after** #41, #42." until each is closed as completed.
+# Sets an issue's status to "In progress" just before Claude starts on it, and to "Backlog" when it gives up.
 # Trusts an issue on the same terms as the Spec approved check, and gives Claude only the approved specification.
 # Usage: worker, or "worker once" to look a single time.
 # shellcheck disable=SC2016 # GraphQL fills in the variables in these queries, not the shell.
@@ -48,6 +49,13 @@ read_checks() { # read_checks <commit>
         else "failed " + ($bad | map("\(.name) (\(.details_url))") | join(", ")) end'
 }
 
+set_status() { # set_status <issue> <status>, and carries on if GitHub refuses
+  local error
+  if ! error="$(gh api --silent -X PATCH "repos/$REPOSITORY/issues/$1" -f status="$2" 2>&1)"; then
+    echo "Issue $1: GitHub refused to set its status to \"$2\". ${error:0:500}"
+  fi
+}
+
 give_up() { # give_up <issue> <note> <reason>
   # The space stops GitHub notifying a person whose name happens to be in the reason.
   local reason="${3//@/@ }"
@@ -55,6 +63,7 @@ give_up() { # give_up <issue> <note> <reason>
 
 To let it try again, remove the \`spec-approved\` label and add it back." || return 0
   echo stopped >"$2"
+  set_status "$1" Backlog
   say "$1" "stopped. The reason is in a comment on the issue."
 }
 
@@ -118,6 +127,8 @@ build() { # build <issue> <branch> <note> <attempts so far> <problem> <specifica
 
   echo $(($4 + 1)) >"$3" # Before Claude starts, so that a restart counts too.
   echo "Issue $1: attempt $(($4 + 1)) of $limit"
+  # A problem means the issue has a pull request, which the board already shows as "In review".
+  if [[ -z "$5" ]]; then set_status "$1" 'In progress'; fi
   outcome="$(write_prompt "$1" "$2" "$6" "$5" |
     claude --print --output-format json --permission-mode auto --permission-prompts none --max-turns 300 \
       --disallowedTools 'Bash(gh issue *)' WebFetch WebSearch)" || true
