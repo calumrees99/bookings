@@ -11,6 +11,7 @@ builder.Configuration.AddKeyPerFile("/run/settings", optional: true);
 builder.Services.AddDbContext<AppDbContext>(options => options.UseSqlServer(builder.Configuration.GetConnectionString("Bookings")));
 builder.Services.AddRazorComponents();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<SafetyFormLimit>();
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie();
 builder.Services.AddAuthorizationBuilder()
     .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
