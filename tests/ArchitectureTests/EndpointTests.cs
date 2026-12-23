@@ -9,7 +9,7 @@ namespace ArchitectureTests;
 public sealed class EndpointTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
 {
     // SEC-2: adding a public page means adding it here, where the reviewer sees it.
-    private static readonly string[] PublicRoutes = ["/", "/health"];
+    private static readonly string[] PublicRoutes = ["/", "/health", "/case-studies", "/case-studies/{slug}"];
 
     [Fact]
     public void PublicEndpoints_AreOnTheApprovedList()
