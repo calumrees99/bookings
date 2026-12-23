@@ -25,6 +25,10 @@ else if (_safety == SafetyResult.Clear && Step == DetailsStep)
 {
     <DetailsStep />
 }
+else if (_safety == SafetyResult.Clear && Step == SentStep)
+{
+    <SentStep />
+}
 else
 {
     <h1>Is it safe?</h1>
@@ -57,10 +61,14 @@ else
     /// <summary>The held time, where the customer is to give their details.</summary>
     public const string DetailsAddress = $"/quote?step={DetailsStep}";
 
+    /// <summary>The request this browser sent. It is never found from anything in the address.</summary>
+    public const string SentAddress = $"/quote?step={SentStep}";
+
     private const string JobStep = "job";
     private const string PriceStep = "price";
     private const string TimeStep = "time";
     private const string DetailsStep = "details";
+    private const string SentStep = "sent";
     private const string Unanswered = "Tick each danger sign that applies, or tick \"None of these apply\". We need to know it is safe before we can go on.";
 
     private SafetyResult _safety;

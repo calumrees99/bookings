@@ -10,9 +10,17 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
     public DbSet<BlockedTime> BlockedTimes => Set<BlockedTime>();
 
+    public DbSet<StoredBooking> Bookings => Set<StoredBooking>();
+
+    public DbSet<StoredBookingChange> BookingChanges => Set<StoredBookingChange>();
+
+    public DbSet<StoredAddress> Addresses => Set<StoredAddress>();
+
     public DbSet<CaseStudy> CaseStudies => Set<CaseStudy>();
 
     public DbSet<CaseStudyPhoto> CaseStudyPhotos => Set<CaseStudyPhoto>();
+
+    public DbSet<StoredCustomer> Customers => Set<StoredCustomer>();
 
     public DbSet<Enquiry> Enquiries => Set<Enquiry>();
 
@@ -47,19 +55,40 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         modelBuilder.Entity<StoredHold>().HasIndex(hold => hold.StartsAt);
         modelBuilder.Entity<StoredHold>().ToTable(
             table => table.HasCheckConstraint("CK_Holds_EndsAfterStart", "[EndsAt] > [StartsAt]"));
+        OnBookingsCreating(modelBuilder);
         modelBuilder.Entity<CaseStudyPhoto>().ToTable(
             table => table.HasCheckConstraint("CK_CaseStudyPhotos_Description", "TRIM([Description]) <> ''"));
+    }
+
+    private static void OnBookingsCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<StoredCustomer>().HasIndex(customer => customer.EmailKey).IsUnique();
+        modelBuilder.Entity<StoredAddress>().HasOne<StoredCustomer>().WithMany().HasForeignKey(address => address.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<StoredBooking>().Property(booking => booking.State).HasConversion<string>().HasMaxLength(20);
+        modelBuilder.Entity<StoredBooking>().HasIndex(booking => booking.Reference).IsUnique();
+
+        // One estimate makes at most one booking.
+        modelBuilder.Entity<StoredBooking>().HasIndex(booking => booking.EstimateId).IsUnique();
+        modelBuilder.Entity<StoredBooking>().HasIndex(booking => booking.StartsAt);
+        modelBuilder.Entity<StoredBooking>().HasOne<StoredEstimate>().WithMany().HasForeignKey(booking => booking.EstimateId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<StoredBooking>().HasOne<StoredCustomer>().WithMany().HasForeignKey(booking => booking.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<StoredBooking>().HasOne<StoredAddress>().WithMany().HasForeignKey(booking => booking.AddressId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<StoredBooking>().ToTable(
+            table => table.HasCheckConstraint("CK_Bookings_EndsAfterStart", "[EndsAt] > [StartsAt]"));
+        modelBuilder.Entity<StoredBookingChange>().HasOne<StoredBooking>().WithMany().HasForeignKey(change => change.BookingId).OnDelete(DeleteBehavior.Restrict);
     }
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         RefuseEstimateChanges();
+        RefuseHistoryChanges();
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
 
     public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         RefuseEstimateChanges();
+        RefuseHistoryChanges();
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
@@ -69,6 +98,15 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         if (ChangeTracker.Entries<StoredEstimate>().Any(entry => entry.State == EntityState.Modified))
         {
             throw new InvalidOperationException("A saved estimate is never changed. Make a new one instead.");
+        }
+    }
+
+    /// <summary>A booking's history is a true record, so an entry is never changed or deleted.</summary>
+    private void RefuseHistoryChanges()
+    {
+        if (ChangeTracker.Entries<StoredBookingChange>().Any(entry => entry.State is EntityState.Modified or EntityState.Deleted))
+        {
+            throw new InvalidOperationException("A booking's history is never changed. Add a new entry instead.");
         }
     }
 }

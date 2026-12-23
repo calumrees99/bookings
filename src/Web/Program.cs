@@ -24,6 +24,8 @@ builder.Services.AddScoped<StoredDiary>();
 builder.Services.AddScoped<QuoteTimes>();
 builder.Services.AddScoped<StoredHolds>();
 builder.Services.AddScoped<QuoteHolds>();
+builder.Services.AddScoped<StoredBookings>();
+builder.Services.AddScoped<QuoteBookings>();
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie();
 builder.Services.AddAuthorizationBuilder()
     .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());

@@ -196,9 +196,10 @@ public sealed partial class QuoteTimeTests(RunningApp app) : IAsyncLifetime
         Assert.DoesNotContain(Times, main, StringComparison.Ordinal);
     }
 
-    // I49.5, and holding a time for issue 50: in Chrome on a small phone, using only the keyboard. The pages come from the built image.
+    // I49.5, holding a time for issue 50, and I51.8 to a sent request: in Chrome on a small phone, using only the keyboard.
+    // The pages come from the built image.
     [Fact]
-    public async Task EstimateToTimesToNextWeekToHold_InABrowserWithAKeyboard_NeedsNoSidewaysScrolling()
+    public async Task SafetyQuestionsToTimesToNextWeekToHoldToSentRequest_InABrowserWithAKeyboard_NeedsNoSidewaysScrolling()
     {
         using IPlaywright playwright = await Playwright.CreateAsync();
         await using IBrowser browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Channel = "chrome" });
@@ -235,7 +236,19 @@ public sealed partial class QuoteTimeTests(RunningApp app) : IAsyncLifetime
         await page.Locator(".times button").First.PressAsync("Enter");
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = "Your time is held" })).ToBeVisibleAsync();
         await AssertNoSidewaysScrollingAsync(page);
+
+        await TypeAsync(page, "Your name", "Testname Keyboard");
+        await TypeAsync(page, "Email address", $"{Guid.NewGuid():N}@example.com");
+        await TypeAsync(page, "Phone number", "07700 900123");
+        await TypeAsync(page, "Address line 1", "1 Example Road");
+        await TypeAsync(page, "Town or city", "Exampletown");
+        await page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Send request" }).PressAsync("Enter");
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = "Your request has been sent" })).ToBeVisibleAsync();
+        await AssertNoSidewaysScrollingAsync(page);
     }
+
+    private static async Task TypeAsync(IPage page, string label, string text) =>
+        await page.GetByLabel(label, new PageGetByLabelOptions { Exact = true }).PressSequentiallyAsync(text);
 
     private static async Task ChooseNoAsync(IPage page, string question) =>
         await page.GetByRole(AriaRole.Group, new PageGetByRoleOptions { Name = question })

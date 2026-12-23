@@ -1,19 +1,68 @@
+@using Domain
 @using Infrastructure
 @inject QuoteEstimates Estimates
 @inject QuoteHolds Holds
+@inject QuoteBookings Bookings
+@inject QuoteTimes Times
+@inject FormLimit FormLimit
 @inject NavigationManager Navigation
-@* The held time, where the customer will give their details (issue 51). QuotePage shows this only after the safety questions are passed. *@
-@if (_lookup.Estimate is { } estimate && _hold is { } hold)
+@inject ILogger<DetailsStep> Logger
+@* The held time, where the customer gives their details and asks for the visit (story S5). QuotePage shows this only after the safety questions are passed. *@
+@if (_lookup.Estimate is { } estimate && (_hold is not null || _times is not null))
 {
-    <h1>Your time is held</h1>
+    <h1>@(_hold is null ? "Choose a time again" : "Your time is held")</h1>
+    <ProblemList Problems="_problems" />
+    @if (_limited)
+    {
+        <p><PhoneLink Number="@Settings.Phone" /></p>
+    }
     <EstimateSummary Estimate="@estimate">
-        <dt>Time</dt>
-        <dd>@Display.When(hold.StartsAt), UK time</dd>
+        @if (_hold is { } shown)
+        {
+            <dt>Time</dt>
+            <dd>@Display.When(shown.StartsAt), UK time</dd>
+        }
     </EstimateSummary>
-    <p>We are holding this time for you until @Display.Time(hold.HeldUntil).</p>
-    <p>Sending a request online is not ready yet. To book this time, please call us.</p>
-    <p><PhoneLink Number="@Settings.Phone" /></p>
-    <p><a href="@QuotePage.TimeAddress">Choose a different time</a></p>
+    @if (_hold is { } hold)
+    {
+        <p>We are holding this time for you until @Display.Time(hold.HeldUntil). Give your details and send your request before then.</p>
+    }
+    <p>The electrician must accept your request before the visit is confirmed.</p>
+    @* Every answer is sent again with a time chosen here, so that nothing typed is lost when the hold has ended. *@
+    <form method="post" action="@QuotePage.DetailsAddress" @formname="request" @onsubmit="SendAsync">
+        <AntiforgeryToken />
+        <h2>Your details</h2>
+        <p><label for="name">@RequestAnswers.NameLabel</label><br><input id="name" name="Name" autocomplete="name" maxlength="@PersonName.MostCharacters" value="@Name"></p>
+        <p><label for="email">@RequestAnswers.EmailLabel</label><br><input id="email" name="Email" type="email" autocomplete="email" maxlength="@EmailAddress.MostCharacters" value="@Email"></p>
+        <p><label for="phone">@RequestAnswers.PhoneLabel</label><br><input id="phone" name="Phone" type="tel" autocomplete="tel" size="16" value="@Phone"></p>
+        <h2>Where the work is</h2>
+        <p><label for="line1">@RequestAnswers.Line1Label</label><br><input id="line1" name="Line1" autocomplete="address-line1" maxlength="@AddressLine.MostCharacters" value="@Line1"></p>
+        <p><label for="line2">@RequestAnswers.Line2Label</label><br><input id="line2" name="Line2" autocomplete="address-line2" maxlength="@AddressLine.MostCharacters" value="@Line2"></p>
+        <p><label for="town">@RequestAnswers.TownLabel</label><br><input id="town" name="Town" autocomplete="address-level2" maxlength="@AddressLine.MostCharacters" value="@Town"></p>
+        <p>Postcode: <strong>@estimate.Postcode</strong>. This comes from your estimate. For a different postcode, <a href="@PriceStep.JobQuestions">get a new estimate</a>.</p>
+        <p><label for="access">@RequestAnswers.AccessNotesLabel</label><br><textarea id="access" name="AccessNotes" rows="4" maxlength="@MessageText.MostCharacters">@AccessNotes</textarea></p>
+        <p>You can cancel at any time before the visit starts, free of charge.</p>
+        <p>Read our <a href="/privacy">privacy notice</a> and <a href="/booking-terms">booking terms</a>.</p>
+        @if (_hold is not null)
+        {
+            <p><button type="submit">Send request</button></p>
+        }
+        else if (_times?.Week is { } week)
+        {
+            <h2>Choose a time</h2>
+            <p>Choose a time to hold it for @HoldExpiry.Lifetime.TotalMinutes minutes, then send your request. Times are in the week starting @Display.Day(week.Monday), UK time.</p>
+            <TimeButtons Week="@week" />
+        }
+        else
+        {
+            <p>There are no free times in the next @_times?.FurthestAheadDays days. Please call us.</p>
+            <p><PhoneLink Number="@Settings.Phone" /></p>
+        }
+    </form>
+    @if (_hold is not null)
+    {
+        <p><a href="@QuotePage.TimeAddress">Choose a different time</a></p>
+    }
 }
 else if (_lookup.Estimate is not null)
 {
@@ -22,11 +71,18 @@ else if (_lookup.Estimate is not null)
 else if (_lookup.State == EstimateState.OutOfDate)
 {
     <OutOfDateEstimate />
+    @* Blazor refuses a sent form that the page does not show, before this page could ask to recalculate. *@
+    <form method="post" action="@QuotePage.DetailsAddress" @formname="request" @onsubmit="RefuseOutOfDate" hidden></form>
 }
 
 @code {
+    private const string TimeGoneProblem = "That time is no longer free, so your request was not sent. Please choose another time.";
+
     private EstimateLookup _lookup = EstimateLookup.None;
     private StoredHold? _hold;
+    private QuoteWeek? _times;
+    private IReadOnlyList<string> _problems = [];
+    private bool _limited;
 
     [CascadingParameter]
     public required HttpContext HttpContext { get; set; }
@@ -34,16 +90,118 @@ else if (_lookup.State == EstimateState.OutOfDate)
     [CascadingParameter]
     public required BusinessSettings Settings { get; set; }
 
+    [SupplyParameterFromForm(FormName = "request")]
+    public string? Name { get; set; }
+
+    [SupplyParameterFromForm(FormName = "request")]
+    public string? Email { get; set; }
+
+    [SupplyParameterFromForm(FormName = "request")]
+    public string? Phone { get; set; }
+
+    [SupplyParameterFromForm(FormName = "request")]
+    public string? Line1 { get; set; }
+
+    [SupplyParameterFromForm(FormName = "request")]
+    public string? Line2 { get; set; }
+
+    [SupplyParameterFromForm(FormName = "request")]
+    public string? Town { get; set; }
+
+    [SupplyParameterFromForm(FormName = "request")]
+    public string? AccessNotes { get; set; }
+
+    /// <summary>A new time chosen after the hold ended, such as "2027-03-29T07:00Z".</summary>
+    [SupplyParameterFromForm(FormName = "request")]
+    public string? Start { get; set; }
+
     protected override async Task OnInitializedAsync()
     {
         _lookup = await Estimates.FindAsync(HttpContext, HttpContext.RequestAborted);
         if (_lookup.Estimate is { } estimate)
         {
             _hold = await Holds.FindAsync(HttpContext, estimate, HttpContext.RequestAborted);
+
+            // A request sent after the hold ended keeps its answers, beside fresh times.
+            if (_hold is null && HttpMethods.IsPost(HttpContext.Request.Method))
+            {
+                await FindTimesAsync(estimate);
+            }
         }
         else if (_lookup.State == EstimateState.None)
         {
             Navigation.NavigateTo(PriceStep.JobQuestions);
         }
+    }
+
+    private async Task FindTimesAsync(StoredEstimate estimate) =>
+        _times = await Times.FindAsync(estimate, null, Holds.ReadId(HttpContext.Request), HttpContext.RequestAborted);
+
+    private void RefuseOutOfDate() => HttpContext.Response.StatusCode = StatusCodes.Status409Conflict;
+
+    private async Task SendAsync()
+    {
+        StoredEstimate estimate = _lookup.Estimate!;
+        if (!string.IsNullOrEmpty(Start))
+        {
+            await ChooseTimeAsync(estimate);
+            return;
+        }
+
+        RequestAnswers answers = new() { Name = Name, Email = Email, Phone = Phone, Line1 = Line1, Line2 = Line2, Town = Town, AccessNotes = AccessNotes };
+        _problems = answers.Problems();
+        if (_problems.Count > 0)
+        {
+            HttpContext.Response.StatusCode = StatusCodes.Status400BadRequest;
+            return;
+        }
+
+        if (!FormLimit.Allows(HttpContext, FormLimit.Request))
+        {
+            Log.BookingLimited(Logger, estimate.Id);
+            HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+            _problems = ["This form has been sent too many times from this internet address. To book a time, please call us."];
+            _limited = true;
+            return;
+        }
+
+        BookingOutcome outcome = await Bookings.RequestAsync(HttpContext, estimate, answers.ToDetails(), HttpContext.RequestAborted);
+        if (outcome is BookingOutcome.Requested or BookingOutcome.AlreadyRequested)
+        {
+            Navigation.NavigateTo(QuotePage.SentAddress);
+            return;
+        }
+
+        HttpContext.Response.StatusCode = StatusCodes.Status409Conflict;
+        _problems = [outcome == BookingOutcome.HoldEnded ? HoldEndedProblem : TimeGoneProblem];
+        _hold = null;
+        await FindTimesAsync(estimate);
+    }
+
+    private static string HoldEndedProblem =>
+        $"The hold on your time has ended, so your request was not sent. Times are held for {HoldExpiry.Lifetime.TotalMinutes} minutes. Choose a time again.";
+
+    /// <summary>Holds the time chosen, and shows the form again with every answer as it was sent.</summary>
+    private async Task ChooseTimeAsync(StoredEstimate estimate)
+    {
+        if (!FormLimit.Allows(HttpContext, FormLimit.Hold))
+        {
+            Log.HoldLimited(Logger, estimate.Id);
+            HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+            _problems = ["Times have been chosen too many times from this internet address. To book a time, please call us."];
+            _limited = true;
+            return;
+        }
+
+        if (QuoteTimes.ParseStart(Start) is { } start && await Holds.HoldAsync(HttpContext, estimate, start, HttpContext.RequestAborted) is { } hold)
+        {
+            _hold = hold;
+            _times = null;
+            return;
+        }
+
+        HttpContext.Response.StatusCode = StatusCodes.Status409Conflict;
+        _problems = [TimeGoneProblem];
+        await FindTimesAsync(estimate);
     }
 }

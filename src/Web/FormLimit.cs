@@ -13,6 +13,7 @@ public sealed class FormLimit : IDisposable
     public const string Job = "job";
     public const string Enquiry = "enquiry";
     public const string Hold = "hold";
+    public const string Request = "request";
 
     private const int FormsPerMinute = 30;
 

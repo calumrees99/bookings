@@ -23,15 +23,15 @@ public sealed class QuoteHolds(StoredHolds holds, IDataProtectionProvider protec
         return SignedId.Unprotect(_protector, request.Cookies[CookieName]);
     }
 
-    /// <summary>False when the start is not free, and then the browser keeps any hold it had.</summary>
-    public async Task<bool> HoldAsync(HttpContext context, StoredEstimate estimate, DateTimeOffset start, CancellationToken cancellationToken)
+    /// <summary>Null when the start is not free, and then the browser keeps any hold it had.</summary>
+    public async Task<StoredHold?> HoldAsync(HttpContext context, StoredEstimate estimate, DateTimeOffset start, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(estimate);
         if (await holds.HoldAsync(estimate, start, ReadId(context.Request), cancellationToken) is not { } hold)
         {
             Log.HoldRefused(logger, estimate.Id);
-            return false;
+            return null;
         }
 
         Log.HoldMade(logger, hold.Id, estimate.Id);
@@ -43,7 +43,7 @@ public sealed class QuoteHolds(StoredHolds holds, IDataProtectionProvider protec
             SameSite = SameSiteMode.Lax,
             Secure = context.Request.IsHttps,
         });
-        return true;
+        return hold;
     }
 
     /// <summary>The browser's hold, while it is live and for this estimate.</summary>

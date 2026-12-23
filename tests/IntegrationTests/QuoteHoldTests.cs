@@ -219,7 +219,7 @@ public sealed class QuoteHoldTests(RunningApp app) : IAsyncLifetime
         Assert.Equal(0, await CountHoldsAsync());
     }
 
-    // I50.4
+    // I50.4. Issue 51 put the details form in place of "Sending a request online is not ready yet".
     [Fact]
     public async Task DetailsStep_ShowsTheTimeUntilExactly10Minutes_ThenFreshTimes()
     {
@@ -237,8 +237,7 @@ public sealed class QuoteHoldTests(RunningApp app) : IAsyncLifetime
         Assert.Contains("<dd>About 1 hour</dd>", during, StringComparison.Ordinal);
         Assert.Contains("<dd>Monday 11 January at 09:00, UK time</dd>", during, StringComparison.Ordinal);
         Assert.Contains("We are holding this time for you until 10:10.", during, StringComparison.Ordinal);
-        Assert.Contains("Sending a request online is not ready yet.", during, StringComparison.Ordinal);
-        Assert.Contains(PhoneLink, during, StringComparison.Ordinal);
+        Assert.Contains("<button type=\"submit\">Send request</button>", during, StringComparison.Ordinal);
         Assert.Contains("The hold on your time has ended.", ended, StringComparison.Ordinal);
         Assert.DoesNotContain("Your time is held", ended, StringComparison.Ordinal);
         Assert.Contains("09:00", StartsOn(ended, "Monday 11 January"));
