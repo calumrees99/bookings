@@ -19,7 +19,13 @@ WebApplication app = builder.Build();
 if (args.Contains("migrate"))
 {
     await using AsyncServiceScope scope = app.Services.CreateAsyncScope();
-    await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+    AppDbContext database = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await database.Database.MigrateAsync();
+    if (args.Contains("example-data"))
+    {
+        await ExampleData.AddCaseStudiesAsync(database, app.Services.GetRequiredService<TimeProvider>(), CancellationToken.None);
+    }
+
     return;
 }
 
