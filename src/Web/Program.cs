@@ -19,6 +19,8 @@ builder.Services.AddSingleton<FormLimit>();
 builder.Services.AddScoped<IDriveTimes, PostcodeDriveTimes>();
 builder.Services.AddScoped<StoredPriceLists>();
 builder.Services.AddScoped<QuoteEstimates>();
+builder.Services.AddScoped<StoredDiary>();
+builder.Services.AddScoped<QuoteTimes>();
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie();
 builder.Services.AddAuthorizationBuilder()
     .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());

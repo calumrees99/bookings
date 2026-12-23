@@ -66,7 +66,7 @@ public sealed partial class QuoteJobTests(RunningApp app) : IAsyncLifetime
         Assert.Contains($"<dd>{price}</dd>", main, StringComparison.Ordinal);
         Assert.Contains($"<dd>About {visit}</dd>", main, StringComparison.Ordinal);
         Assert.Contains(FinalPrice, main, StringComparison.Ordinal);
-        Assert.Contains("Choosing a time online is not ready yet.", main, StringComparison.Ordinal);
+        Assert.Contains("<a href=\"/quote?step=time\">Choose a time</a>", main, StringComparison.Ordinal);
         Assert.Contains(PhoneLink, main, StringComparison.Ordinal);
     }
 

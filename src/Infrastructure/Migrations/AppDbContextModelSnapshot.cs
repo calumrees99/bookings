@@ -22,6 +22,32 @@ namespace Infrastructure.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("Infrastructure.BlockedTime", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("EndsAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTimeOffset>("StartsAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StartsAt");
+
+                    b.ToTable("BlockedTimes", t =>
+                        {
+                            t.HasCheckConstraint("CK_BlockedTimes_EndsAfterStart", "[EndsAt] > [StartsAt]");
+                        });
+                });
+
             modelBuilder.Entity("Infrastructure.BusinessSettings", b =>
                 {
                     b.Property<int>("Id")
@@ -40,13 +66,36 @@ namespace Infrastructure.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<TimeOnly>("DayEnds")
+                        .HasColumnType("time");
+
+                    b.Property<TimeOnly>("DayStarts")
+                        .HasColumnType("time");
+
+                    b.Property<int>("FurthestAheadDays")
+                        .HasColumnType("int");
+
                     b.Property<string>("Phone")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<int>("SetUpGapMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ShortestNoticeMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<int>("StartEveryMinutes")
+                        .HasColumnType("int");
+
                     b.Property<bool>("VatRegistered")
                         .HasColumnType("bit");
+
+                    b.Property<string>("WorkingDays")
+                        .IsRequired()
+                        .HasMaxLength(70)
+                        .HasColumnType("nvarchar(70)");
 
                     b.HasKey("Id");
 
@@ -58,8 +107,15 @@ namespace Infrastructure.Migrations
                             Id = 1,
                             BasePostcode = "ZZ1 1AA",
                             BusinessName = "Example Electrical",
+                            DayEnds = new TimeOnly(17, 0, 0),
+                            DayStarts = new TimeOnly(8, 0, 0),
+                            FurthestAheadDays = 56,
                             Phone = "07700 900000",
-                            VatRegistered = false
+                            SetUpGapMinutes = 10,
+                            ShortestNoticeMinutes = 2880,
+                            StartEveryMinutes = 30,
+                            VatRegistered = false,
+                            WorkingDays = "Monday,Tuesday,Wednesday,Thursday,Friday"
                         });
                 });
 
