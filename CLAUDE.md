@@ -21,7 +21,7 @@ A website, booking system and CRM for a tradesman. C# on .NET 10 with Blazor, En
 - `src/Web`: pages, endpoints and startup. May use both.
 - `tests/UnitTests`: `Domain` only. `tests/IntegrationTests`: `Web` and `Infrastructure` with real SQL Server. `tests/EndToEndTests`: Playwright. `tests/ArchitectureTests`: rules about the repository itself.
 - `infra`: Terraform.
-- `containers/claude`: the container you run in, with your own GitHub identity.
+- `containers/claude`: the container you run in, with your own GitHub identity, and the worker that builds approved issues.
 
 ## C#
 
@@ -80,6 +80,7 @@ A website, booking system and CRM for a tradesman. C# on .NET 10 with Blazor, En
 ## Specifications
 
 - Start only from an open issue with the `spec-approved` label. Never add that label, and do not edit the issue after it is approved.
+- Before you build an issue, assign it to the repository owner. The worker in `containers/claude` builds every approved issue that nobody is assigned to. If the worker started you, leave the issue alone.
 - Write criteria as `| S3.8 | Given ..., when ..., then ... | High |` under `### Acceptance criteria`. Copy the number from the product specification, or use `I12.1` for issue 12 if the work is not in it.
 - The last column is Critical, High, Medium or Low.
 

@@ -3,8 +3,10 @@
 #
 # github-token holds the app's private key and swaps it for tokens that last one hour.
 # auto-merge lets pull requests merge by themselves. It and github-token start again with Docker.
-# claude sees only the current token. Nothing from the computer is shared with any of them.
-# Do not add the Docker socket or a folder from the computer to claude: both would let it reach the key.
+# worker builds approved issues without being asked. It uses the sign-in from claude. Start it with:
+#   docker compose --file containers/claude/compose.yaml up --build --detach worker
+# claude and worker see only the current token. Nothing from the computer is shared with any of them.
+# Do not add the Docker socket or a folder from the computer to claude or worker: both would let it reach the key.
 name: bookings-claude
 
 services:
@@ -63,8 +65,31 @@ services:
       auto-merge:
         condition: service_started
 
+  worker:
+    image: bookings-claude
+    init: true
+    entrypoint: [start]
+    command: [worker]
+    restart: unless-stopped
+    environment:
+      REPOSITORY: ${REPOSITORY:-calumrees99/bookings}
+      # At a plan limit, wait for the reset instead of failing.
+      CLAUDE_CODE_RETRY_WATCHDOG: "1"
+    volumes:
+      - github-token:/run/github-token:ro
+      - worker-workspace:/workspace
+      - claude-config:/home/app/.claude
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      github-token:
+        condition: service_healthy
+      auto-merge:
+        condition: service_started
+
 volumes:
   github-key:
   github-token:
   workspace:
+  worker-workspace:
   claude-config:

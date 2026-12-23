@@ -57,4 +57,15 @@ Then start Claude whenever you need it. The first time, sign in with your Claude
 docker compose --file containers/claude/compose.yaml run --rm claude
 ```
 
+To have Claude build approved issues without being asked, sign in as above, then start the worker. It runs whenever Docker Desktop does.
+
+```powershell
+docker compose --file containers/claude/compose.yaml up --build --detach worker
+```
+
+It builds one issue at a time, oldest first. To keep an issue for yourself, assign it to someone. The worker uses your Claude plan and waits when the plan reaches a limit. Keep usage credits off in your Claude settings, or it could spend them.
+
+- See what it is doing: `docker compose --file containers/claude/compose.yaml logs --follow worker`
+- Stop it: `docker compose --file containers/claude/compose.yaml stop worker`
+
 The container has its own copy of the repository. Changes reach you only through pull requests. Pull requests are kept up to date and set to merge while Docker Desktop is running.
