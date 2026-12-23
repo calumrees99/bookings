@@ -1,15 +1,19 @@
 @using Domain
 @* Each free start in a week as a button that sends it as "Start" with the form it is in. *@
-@foreach (FreeDay day in Week.Days)
-{
-    <h3>@Display.Day(day.Date)</h3>
-    <ul class="times">
-        @foreach (TimeOnly start in day.Starts)
-        {
-            <li><button type="submit" name="Start" value="@QuoteTimes.StartValue(day.Date, start)" aria-label="@($"{Display.Day(day.Date)} at {Display.Time(start)}")">@Display.Time(start)</button></li>
-        }
-    </ul>
-}
+<div class="days breakout">
+    @foreach (FreeDay day in Week.Days)
+    {
+        <section>
+            <h3>@Display.Day(day.Date)</h3>
+            <ul class="times">
+                @foreach (TimeOnly start in day.Starts)
+                {
+                    <li><button type="submit" name="Start" value="@QuoteTimes.StartValue(day.Date, start)" aria-label="@($"{Display.Day(day.Date)} at {Display.Time(start)}")">@Display.Time(start)</button></li>
+                }
+            </ul>
+        </section>
+    }
+</div>
 
 @code {
     [Parameter, EditorRequired]

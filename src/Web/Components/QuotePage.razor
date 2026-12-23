@@ -4,6 +4,10 @@
 @inject NavigationManager Navigation
 @inject FormLimit FormLimit
 <SiteTitle Page="Get a quote" />
+@if (_safety != SafetyResult.Danger)
+{
+    <QuoteProgress Reached="@(_safety == SafetyResult.Clear ? Math.Max(0, Array.IndexOf(Steps, Step)) : 0)" />
+}
 @if (_safety == SafetyResult.Danger)
 {
     <SafetyAdvice />
@@ -32,7 +36,7 @@ else if (_safety == SafetyResult.Clear && Step == SentStep)
 else
 {
     <h1>Is it safe?</h1>
-    <p>If there is a fire or someone is hurt, <a href="tel:999">call 999</a> now.</p>
+    <p class="urgent">If there is a fire or someone is hurt, <a href="tel:999">call 999</a> now.</p>
     @if (_problem is not null)
     {
         <p id="problem" role="alert"><strong>@_problem</strong></p>
@@ -69,6 +73,8 @@ else
     private const string TimeStep = "time";
     private const string DetailsStep = "details";
     private const string SentStep = "sent";
+    private static readonly string?[] Steps = [null, JobStep, PriceStep, TimeStep, DetailsStep, SentStep];
+
     private const string Unanswered = "Tick each danger sign that applies, or tick \"None of these apply\". We need to know it is safe before we can go on.";
 
     private SafetyResult _safety;
