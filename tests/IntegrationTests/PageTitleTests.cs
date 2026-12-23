@@ -68,6 +68,11 @@ public sealed partial class PageTitleTests(RunningApp app) : IAsyncLifetime
     public async Task AddressThatDoesNotExist_IsTitledPageNotFoundThenTheBusinessName() =>
         Assert.Equal($"Page not found | {_businessName}", await GetTitleAsync("/case-studies/never-used", HttpStatusCode.NotFound));
 
+    // I38.1
+    [Fact]
+    public async Task QuotePage_IsTitledGetAQuoteThenTheBusinessName() =>
+        Assert.Equal($"Get a quote | {_businessName}", await GetTitleAsync("/quote", HttpStatusCode.OK));
+
     // One title only, so the old fixed title cannot sit beside the new one.
     private async Task<string> GetTitleAsync(string address, HttpStatusCode expectedStatus)
     {
