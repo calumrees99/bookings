@@ -21,15 +21,36 @@ public sealed class EndpointTests(WebApplicationFactory<Program> factory) : ICla
         "/enquiry",
         "/privacy",
         "/booking-terms",
+        "/services",
+        "/about",
+        "/contact",
+        "/sign-in",
+        "/password-reset",
+        "/password-reset/{secret}",
+        "/my-booking/{secret}",
+        "/data-request",
     ];
+
+    private static readonly string[] BeforeQuoteJourney =
+        ["/", "/health", "/case-studies", "/case-studies/{slug}", "/case-studies/{slug}/photos/{position:int}", "/quote", "/not-found"];
+
+    private static readonly string[] QuoteJourney = ["/enquiry", "/privacy", "/booking-terms"];
+
+    private static readonly string[] RemainingStories =
+        ["/services", "/about", "/contact", "/sign-in", "/password-reset", "/password-reset/{secret}", "/my-booking/{secret}", "/data-request"];
 
     // I40.1
     [Fact]
     public void ApprovedList_AddsTheQuoteJourneyPages_AndNothingElse()
     {
-        string[] before = ["/", "/health", "/case-studies", "/case-studies/{slug}", "/case-studies/{slug}/photos/{position:int}", "/quote", "/not-found"];
+        Assert.Equal(BeforeQuoteJourney.Concat(QuoteJourney), PublicRoutes.Take(BeforeQuoteJourney.Length + QuoteJourney.Length));
+    }
 
-        Assert.Equal(before.Concat(["/enquiry", "/privacy", "/booking-terms"]), PublicRoutes);
+    // I95.1
+    [Fact]
+    public void ApprovedList_AddsThePagesForTheRemainingStories_AndNothingElse()
+    {
+        Assert.Equal(BeforeQuoteJourney.Concat(QuoteJourney).Concat(RemainingStories), PublicRoutes);
     }
 
     [Fact]
