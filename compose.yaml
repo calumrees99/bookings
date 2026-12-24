@@ -40,7 +40,8 @@ services:
       - data:/var/opt/mssql
 
   migrate:
-    image: bookings-web
+    # scripts/test-image.sh sets WEB_IMAGE to the image under test, so that nothing is built.
+    image: ${WEB_IMAGE:-bookings-web}
     # example-data adds invented case studies when there are none, and any invented postcodes that are missing.
     command: [migrate, example-data]
     volumes: &web-settings
@@ -55,7 +56,7 @@ services:
         condition: service_healthy
 
   web:
-    image: bookings-web
+    image: ${WEB_IMAGE:-bookings-web}
     build:
       context: .
       dockerfile: src/Web/Dockerfile
