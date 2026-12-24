@@ -43,4 +43,10 @@ internal static partial class Log
 
     [LoggerMessage(EventId = 14, Level = LogLevel.Warning, Message = "Internet addresses of booking requests not deleted, and will be tried again")]
     public static partial void SendersNotDeleted(ILogger logger, Exception exception);
+
+    [LoggerMessage(EventId = 15, Level = LogLevel.Information, Message = "Account saved")]
+    public static partial void AccountSaved(ILogger logger);
+
+    [LoggerMessage(EventId = 16, Level = LogLevel.Information, Message = "Account not saved, because one already exists")]
+    public static partial void AccountExists(ILogger logger);
 }

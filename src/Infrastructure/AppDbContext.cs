@@ -36,6 +36,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
     public DbSet<StoredSender> Senders => Set<StoredSender>();
 
+    public DbSet<StoredAccount> Accounts => Set<StoredAccount>();
+
+    public DbSet<StoredRecoveryCode> RecoveryCodes => Set<StoredRecoveryCode>();
+
     /// <summary>The keys that sign form tokens and cookies, kept here so that they survive a restart and every copy shares them.</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
@@ -59,6 +63,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         modelBuilder.Entity<StoredHold>().ToTable(
             table => table.HasCheckConstraint("CK_Holds_EndsAfterStart", "[EndsAt] > [StartsAt]"));
         OnBookingsCreating(modelBuilder);
+        OnAccountsCreating(modelBuilder);
         modelBuilder.Entity<CaseStudyPhoto>().ToTable(
             table => table.HasCheckConstraint("CK_CaseStudyPhotos_Description", "TRIM([Description]) <> ''"));
     }
@@ -86,6 +91,14 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         modelBuilder.Entity<StoredSender>().HasIndex(sender => new { sender.InternetAddress, sender.SentAt });
         modelBuilder.Entity<StoredSender>().HasIndex(sender => sender.SentAt);
         modelBuilder.Entity<StoredBookingChange>().HasOne<StoredBooking>().WithMany().HasForeignKey(change => change.BookingId).OnDelete(DeleteBehavior.Restrict);
+    }
+
+    private static void OnAccountsCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<StoredAccount>().Property(account => account.Id).ValueGeneratedNever();
+        modelBuilder.Entity<StoredAccount>().ToTable(
+            table => table.HasCheckConstraint("CK_Accounts_OnlyOne", $"[Id] = {StoredAccount.OnlyId}"));
+        modelBuilder.Entity<StoredAccount>().HasMany(account => account.RecoveryCodes).WithOne().HasForeignKey(code => code.AccountId);
     }
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
