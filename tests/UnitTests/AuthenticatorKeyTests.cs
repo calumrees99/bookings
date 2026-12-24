@@ -6,7 +6,7 @@ namespace UnitTests;
 public sealed class AuthenticatorKeyTests
 {
     // RFC 4648 section 10 gives "foobar" as "MZXW6YTBOI". Twenty bytes of it make 32 letters.
-    private const string FoobarKey = "MZXW6YTBOJTG633CMFZGM33PMJQXEZTP";
+    private const string FoobarLetters = "MZXW6YTBOJTG633CMFZGM33PMJQXEZTP";
 
     [Fact]
     public void New_Is20RandomBytes_In32Letters()
@@ -22,10 +22,10 @@ public sealed class AuthenticatorKeyTests
     [Fact]
     public void Text_IsRfc4648Base32()
     {
-        AuthenticatorKey key = AuthenticatorKey.FromText(FoobarKey)!;
+        AuthenticatorKey key = AuthenticatorKey.FromText(FoobarLetters)!;
 
         Assert.Equal("foobarfoobarfoobarfo"u8.ToArray(), key.Value.ToArray());
-        Assert.Equal(FoobarKey, key.Text);
+        Assert.Equal(FoobarLetters, key.Text);
     }
 
     [Fact]
@@ -48,10 +48,10 @@ public sealed class AuthenticatorKeyTests
     [Fact]
     public void AddressFor_IsAnOtpauthAddress_WithTheSettingsOfTheCodes()
     {
-        AuthenticatorKey key = AuthenticatorKey.FromText(FoobarKey)!;
+        AuthenticatorKey key = AuthenticatorKey.FromText(FoobarLetters)!;
 
         Assert.Equal(
-            $"otpauth://totp/Example%20Electrical:owner%40example.com?secret={FoobarKey}&issuer=Example%20Electrical&algorithm=SHA1&digits=6&period=30",
+            $"otpauth://totp/Example%20Electrical:owner%40example.com?secret={FoobarLetters}&issuer=Example%20Electrical&algorithm=SHA1&digits=6&period=30",
             key.AddressFor("Example Electrical", "owner@example.com"));
     }
 }
