@@ -145,7 +145,21 @@ else {
     $saved = Invoke-GitHub POST "repos/$Repository/rulesets" $ruleset
 }
 
-# 3. Read everything back from GitHub.
+# 3. Label how serious a fault is. scripts/check-bugs.sh blocks releases while a critical or high fault is open.
+$severityLabels = @(
+    @{ name = 'critical'; color = 'b60205'; description = 'Danger to people, exposed personal data, a lost, doubled or wrong visit, or the site down' }
+    @{ name = 'high'; color = 'd93f0b'; description = 'A main journey fails or gives a wrong price, time or message' }
+    @{ name = 'medium'; color = 'fbca04'; description = 'Something else fails or looks wrong, but every main journey works' }
+    @{ name = 'low'; color = 'c5def5'; description = 'A small blemish, such as a typo' }
+)
+foreach ($label in $severityLabels) {
+    $path = "repos/$Repository/labels/$($label.name)"
+    & gh api --hostname github.com $path 2>$null | Out-Null
+    if ($LASTEXITCODE -eq 0) { Invoke-GitHub PATCH $path ($label | ConvertTo-Json) | Out-Null }
+    else { Invoke-GitHub POST "repos/$Repository/labels" ($label | ConvertTo-Json) | Out-Null }
+}
+
+# 4. Read everything back from GitHub.
 $failed = $false
 function Write-Result {
     param([bool]$Passed, [string]$Text)
@@ -165,6 +179,12 @@ $protected = $rule.parameters.require_code_owner_review
 if ($approval) { Write-Result $protected "Guardrail changes need a code owner's approval" }
 else { Write-Host '      Guardrail changes need no approval' }
 
+$absent = @($severityLabels | Where-Object {
+        & gh api --hostname github.com "repos/$Repository/labels/$($_.name)" 2>$null | Out-Null
+        $LASTEXITCODE -ne 0
+    })
+Write-Result ($absent.Count -eq 0) 'The fault labels critical, high, medium and low exist'
+
 $security = $repo.security_and_analysis
 Write-Result ($security.secret_scanning.status -eq 'enabled') 'Secret scanning is on'
 Write-Result ($security.secret_scanning_push_protection.status -eq 'enabled') 'Push protection is on'
@@ -174,7 +194,7 @@ $alerts = @($reply | Where-Object { $_ })
 Write-Result ($alerts.Count -eq 0) "CodeQL has no open alerts (found $($alerts.Count))"
 $alerts | ForEach-Object { Write-Host "      $($_.rule.description): $($_.html_url)" }
 
-# 4. Allow auto-merge last, and only if the rules that replace a person's approval are really on.
+# 5. Allow auto-merge last, and only if the rules that replace a person's approval are really on.
 # Turning owner approval off turns auto-merge off too. Otherwise guardrail changes would merge unseen.
 if ($PSBoundParameters.ContainsKey('AutoMerge') -or -not $approval) {
     if ($AutoMerge) {

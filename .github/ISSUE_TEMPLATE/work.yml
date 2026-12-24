@@ -19,6 +19,21 @@ body:
         - Factory or housekeeping
     validations:
       required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: How serious is a fault?
+      description: >-
+        For a fault only. Critical: danger to people, exposed personal data, a lost, doubled or wrong visit, or the site is down.
+        High: a main journey fails or gives a wrong price, time or message, even with a workaround.
+        Medium: something else fails or looks wrong, but every main journey works.
+        Low: a small blemish, such as a typo or a misaligned picture.
+        A critical or high fault stops releases until it is fixed or closed.
+      options:
+        - Critical
+        - High
+        - Medium
+        - Low
   - type: textarea
     id: need
     attributes:
