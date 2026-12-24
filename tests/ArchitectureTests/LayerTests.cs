@@ -27,6 +27,15 @@ public sealed class LayerTests
         Assert.Empty(Load("Domain").Descendants("FrameworkReference"));
     }
 
+    // I111: the end-to-end tests are given only the address of a running website, so they cannot lean on its code.
+    [Fact]
+    public void EndToEndTests_ReferenceNoProject()
+    {
+        XDocument file = XDocument.Load(Path.Combine(Repo.Root, "tests", "EndToEndTests", "EndToEndTests.csproj"));
+
+        Assert.Empty(file.Descendants("ProjectReference"));
+    }
+
     // TST-4
     [Fact]
     public void Tests_DoNotUseInMemoryDatabase()

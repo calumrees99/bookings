@@ -90,6 +90,7 @@ These rules block a merge once an admin has run `scripts/Enable-SpecApprovedChec
 | TST-6 | Two people booking the same slot at the same moment: exactly one succeeds. | Test: integration |
 | TST-7 | Public pages have no serious or critical accessibility faults. | Test: Playwright with axe |
 | TST-8 | Never weaken a test, limit or check to make a build pass. | Review. `.github/CODEOWNERS` makes a change to a check's files wait for Calum. Test: `ProjectSettingsTests` fails when a project file under `src` or `tests` sets warnings, analysis, nullable checks or package audits |
+| TST-9 | `tests/EndToEndTests` holds only whole journeys, such as getting a quote and sending a request, run in Chrome against the built image by `scripts/test-image.sh <image>`. Each journey invents its own details, so journeys run side by side. Anything smaller, such as one form's rules or one page's answer, goes in the faster integration tests. A new journey adds its test here. Nothing retries a failed test, and the run takes under 10 minutes. | Review for what belongs here. Test: `TestImageTests`, `LayerTests` |
 
 ## Security
 
@@ -113,7 +114,7 @@ These rules block a merge once an admin has run `scripts/Enable-SpecApprovedChec
 | CON-1 | Base images are pinned by digest. | Test: `InfrastructureTests` |
 | CON-2 | Containers do not run as root. | Scanner: Checkov CKV_DOCKER_3 |
 | CON-3 | The built image has no fixable critical or high vulnerabilities. | Scanner: Trivy |
-| CON-4 | One image runs on a laptop, in the pipeline and in Azure. Only settings differ. | Test: Playwright runs against the built image |
+| CON-4 | One image runs on a laptop, in the pipeline and in Azure. Only settings differ. The image that passes the end-to-end tests is the one released. | Test: `scripts/test-image.sh` runs the end-to-end tests against the image the Image job built |
 
 ## Infrastructure as code
 
